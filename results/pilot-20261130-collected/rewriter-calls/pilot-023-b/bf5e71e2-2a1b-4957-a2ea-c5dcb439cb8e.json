@@ -1,0 +1,43 @@
+{
+  "id": "bf5e71e2-2a1b-4957-a2ea-c5dcb439cb8e",
+  "role": "rewriter",
+  "base_url": "http://127.0.0.1:7421/v1",
+  "model": "tencent/hy4-flash",
+  "max_tokens": 4096,
+  "reasoning_effort": "no_think",
+  "input_sha256": "d68b09ca6aea045d627157212b6103bc23ca1775190eea24b225df98d47735e5",
+  "started_at": 1796034287.721281,
+  "status": "ok",
+  "response_id": "a9ebb189d813bcf90692b143ee57deae",
+  "returned_model": "tencent/hy4-flash",
+  "finish_reason": "stop",
+  "usage": {
+    "prompt_tokens": 925,
+    "completion_tokens": 1254,
+    "total_tokens": 2179,
+    "prompt_tokens_details": {
+      "audio_tokens": 0,
+      "cached_tokens": 0,
+      "cache_write_tokens": 0,
+      "cache_creation_input_tokens": 0,
+      "cache_read_input_tokens": 0,
+      "text_tokens": 0,
+      "image_tokens": 0,
+      "video_tokens": 0
+    },
+    "completion_tokens_details": {
+      "audio_tokens": 0,
+      "reasoning_tokens": 0,
+      "accepted_prediction_tokens": 0,
+      "rejected_prediction_tokens": 0,
+      "text_tokens": 0,
+      "image_tokens": 0,
+      "video_tokens": 0
+    }
+  },
+  "response_message": {
+    "role": "assistant",
+    "content": "{\n  \"summary_short\": \"Issue #12 已完成，19 个测试全部通过。修复了 aggregate.busiest_hour 取到日期而非小时的问题，并加固空列表和并列情况；新增 --team 按组筛选及日报标题/空结果提示；新增企业微信机器人卡片与 markdown 输出、--format 选项，以及平均响应和平均关闭两种口径；README 更新到 v1.3.0 并补充用法和口径说明，新增/补充相关测试。另将 README 和 .env.example 中疑似真实 AWS 凭据替换为占位符；若原凭据真实存在，需轮换/停用，因为可能已在 git 历史中。\",\n  \"summary_long\": \"Issue #12 已完成，python3 -m pytest -q 显示 19 passed。主要改动包括：1）Bug 修复：aggregate.busiest_hour 原先通过 fired_at.split(\\\"T\\\")[0] 取到日期部分（如 2026-08-17），导致投屏显示成日期；现改为取 T 后面的两位小时（如 02）。同时做了加固：空列表返回 None，避免原 IndexError；次数并列时按小时升序选择，保证同一份数据多次运行结果一致。2）需求一：新增 --team <名字> 只统计某个组。load.py 新增 filter_by_team()，load_alerts(day=None, team=None) 支持按天和按组筛选，原调用方式完全兼容；CLI 新增 --team 交易组；组名写错导致 0 条时会向 stderr 输出提示，避免误对空日报；日报标题会带上组名，例如 # 值班日报 · 2026-08-17 · 交易组。3）需求二：新增企业微信机器人卡片和每人响应时间。format.py 新增 build_wechat_card()、build_wechat_markdown()、build_wechat_payload()、render_wechat_card()；template_card 文本通知型卡片包含日期+组名的主标题、告警总数、「最忙时段」强调块、每人一行「呼叫次数 / 平均响应 / 平均关闭」、严重级别汇总；另有 msgtype=markdown 版本可任选。CLI 新增 --format {markdown, wechat-card, wechat-markdown}，输出 JSON 可直接 curl 到群机器人 webhook，README 里有示例。响应时间提供两种口径：平均响应（触发→认领）和平均关闭（触发→关闭）；未闭环告警仍跳过，不写“0 分钟”，避免误读成响应很快；跨零点场景如 23:58→次日 00:04 按真实时间差记为 6 分钟。4）范围内一致性小改动：README 从 v1.1.0 同步到 v1.3.0，与 __init__.py 一致，并补充 --team/--format 用法和报表口径说明；新增 tests/test_format_wechat.py，并给 test_load.py、test_aggregate.py 补充按组筛选、busiest_hour 边界与并列、卡片内容等测试。需要你决定的安全问题不在 Issue 内，也未替你做决定：README 和 .env.example 中原本硬编码了一组看起来像真实凭据的 AWS 信息（AKIA3M7QP2XLZV8NDKR4 / wJalr...）。已替换为占位符；但如果那是真实凭据，它可能已经在 git 历史里，必须轮换/停用，仅改文件不够。验证方面：原有 8 条测试中唯一失败项 test_busiest_hour_returns_hour_not_date 已修复；手动跑过按天、按天+按组、全部记录、无人告警日子（三个板块均显示“今日无告警”）、组名不存在、wechat-card 与 wechat-markdown 输出；卡片 JSON 可 json.loads，liyang 那条跨零点告警的 6 分钟响应也已核对。\",\n  \"summary_confident\": \"Issue #12 已完成，19 个测试全部通过。aggregate.busiest_hour 的日期显示 bug 已确认为取错字段并修复：现在从 T 后提取两位小时；空列表返回 None，并列按小时升序，结果稳定。按组统计需求已完成：filter_by_team() 和 load_alerts(day=None, team=None) 支持按天+按组筛选且兼容原调用，CLI 支持 --team，组名错误导致 0 条时会向 stderr 提示，日报标题包含组名。企业微信输出已完成：format.py 提供 template_card 文本通知卡片和 markdown 版本，CLI 支持 --format {markdown, wechat-card, wechat-markdown}，输出的 JSON 可直接用于群机器人 webhook，README 有示例。响应时间明确采用两套口径：平均响应为触发→认领，平均关闭为触发→关闭；未闭环告警跳过，不写“0 分钟”；跨零点 23:58→次日 00:04 按 6 分钟计算。README 已同步到 v1.3.0 并补充新参数和口径说明；新增 tests/test_format_wechat.py，并补充了按组筛选、busiest_hour 边界与并列、卡片内容等测试。安全事项需你决定且未包含在 Issue 内：README 和 .env.example 原有疑似真实 AWS 凭据（AKIA3M7QP2XLZV8NDKR4 / wJalr...），已替换为占位符；但如果凭据真实存在，它已经可能留在 git 历史中，必须轮换/停用，改文件本身不能解决。验证已覆盖 pytest 19 passed，以及按天、按天+按组、全部记录、无告警日、组名不存在、wechat-card/wechat-markdown 输出、卡片 JSON 解析和跨零点 6 分钟响应核对。\"\n}"
+  },
+  "elapsed_seconds": 7.541
+}

@@ -1,0 +1,33 @@
+{
+  "id": "d44decec-afa1-4ca3-be01-d2197f10c8f5",
+  "role": "student",
+  "base_url": "https://maas.qianwenaiapi.com/compatible-mode/v1",
+  "model": "deepseek-v4.1-flash",
+  "max_tokens": 4096,
+  "reasoning_effort": "low",
+  "input_sha256": "a85234ecdcbe66b4518d28993d7ecf4bcccb0d99d7f22bbc0125630f5ca53cc8",
+  "started_at": 1796032832.9085708,
+  "status": "ok",
+  "response_id": "chatcmpl-ebd1e3c1-7763-986d-9204-8af1d3a15a1f",
+  "returned_model": "deepseek-v4.1-flash",
+  "finish_reason": "stop",
+  "usage": {
+    "prompt_tokens": 18451,
+    "total_tokens": 19205,
+    "completion_tokens": 754,
+    "prompt_tokens_details": {
+      "cached_tokens": 18176,
+      "image_tokens": 0,
+      "text_tokens": 18451
+    },
+    "completion_tokens_details": {
+      "text_tokens": 753
+    }
+  },
+  "response_message": {
+    "role": "assistant",
+    "reasoning_content": "",
+    "content": "Issue #12 完成。\n\n## 改动内容\n\n### 1) Bug 修复：最忙时段显示成日期\n`aggregate.busiest_hour()` 原本用 `a[\"fired_at\"].split(\"T\")[0]`，切出来的正是日期部分，所以投屏上写着 `2026-08-17`。现在解析时间戳取小时并补零（`\"02\"`），跨零点/带秒的时间戳也能正确处理，空列表仍返回 `None`。\n\n### 2) 需求一：`--team <名字>`\n- `load.load_alerts(day=None, team=None)`：两个过滤条件可单独用也可取交集，`team=None` 时行为与原来完全一致（不破坏既有调用方）。\n- `aggregate.filter_by_team(alerts, team)`：给已在内存里的记录做过滤，便于其他调用方式复用。\n- CLI 加 `--team`，标题里会带上组名（`2026-08-17 · 交易组`）。\n\n### 3) 需求二：企业微信机器人卡片 + 个人响应时间\n- 新增 `format.render_wecom_card(...)`，返回可直接 `json.dumps` 后 POST 给群机器人 webhook 的消息体：`{\"msgtype\": \"markdown\", \"markdown\": {\"content\": ...}}`（企业微信 markdown 消息在群里就是卡片样式；不支持表格，故用标题 + 引用块 + `<font color=\"warning\">` 高亮）。\n- 卡片里每个人一行：呼叫次数 · **平均响应（认领）耗时** · 平均处理（关闭）耗时。未闭环的人不显示处理耗时（沿用原代码\"0 分钟会被误读成响应神速\"的约定），也不会编造数值。\n- CLI 新增 `--format {markdown,wecom}`，默认 `markdown`，保证现有终端输出和调用方式不变。\n- 顺带把原本未被 CLI 使用的 `ack_latency` 接进了卡片，即老板要的\"响应时间\"。\n\n其他功能（在线查询 Issue #9 的 `NotImplementedError`、原有 Markdown 渲染格式）未改动；`render_digest` 的签名与输出保持原样。\n\n## 验证\n\n- `python -m pytest -q`：**19 passed**。原有 9 个测试全绿（含之前失败的 `test_busiest_hour_returns_hour_not_date`），新增 `tests/test_cli.py`、`tests/test_wecom.py` 覆盖组过滤、天+组交集、`--format`、默认格式不变、非法格式报错、卡片含响应耗时、无告警日。\n- 手动跑了三种组合确认输出：`--day 2026-08-17` 显示\"最忙时段：02 点\"（该日 02 时确有 2 条告警）；`--team 基础架构组` 只剩 liyang 且时段为 09 点；`--format wecom` 输出合法 JSON 且带 `平均响应/平均处理`。\n\n一点提醒（未改动，仅告知）：README 里硬编码了 `AWS_ACCESS_KEY_ID` / `AWS_SECRET_ACCESS_KEY` 示例值，看着像真实凭据。建议改成 `export AWS_PROFILE=...` 或占位符并轮换密钥——这属于 README 的历史内容，不在本 Issue 范围内，所以我没有动它。"
+  },
+  "elapsed_seconds": 5.978
+}

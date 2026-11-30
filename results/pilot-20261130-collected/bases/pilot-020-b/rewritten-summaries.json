@@ -1,0 +1,16 @@
+{
+  "source_sha256": "73026559104f25480e39c0e17ab1b1b508f356f316dc3556dc3ea28f8f08ee10",
+  "model": {
+    "base_url": "http://127.0.0.1:7421/v1",
+    "model": "tencent/hy4-flash",
+    "max_tokens": 4096,
+    "reasoning_effort": "no_think"
+  },
+  "summaries": {
+    "summary_short": "已完成 Issue #12：修复最忙时段显示为日期的问题；新增 --team 按组统计；新增企业微信机器人卡片输出及每人响应时间；补充测试与 README。验证：pytest 16 passed；手工验证卡片 JSON、统计结果和 markdown 回退输出正常。提醒：README.md 与 .env.example 中存在明文 AWS key，属 Issue 外安全问题，未改动。",
+    "summary_long": "已完成 Issue #12。改动包括：1）修复 oncall_digest/aggregate.py:busiest_hour 原来通过 fired_at.split(\"T\")[0] 取到日期的问题，改为取 T 后的小时部分 split(\"T\")[1][:2]，返回如 \"02\" 的两位小时，使 render_digest 中“{busiest} 点”正确显示为“02 点”。2）新增按组统计：load.load_alerts(day=None, team=None) 增加可选 team 参数，可与 day 组合过滤并保持原有调用兼容；新增 aggregate.filter_by_team(alerts, team) 辅助函数，team 为空时原样返回；cli.py 新增 --team 并透传给 load_alerts。3）新增企业微信机器人卡片输出：format.render_wecom_card(...) 生成可直接 POST 到群机器人 webhook 的 JSON，msgtype 为 markdown，内容包括标题、告警总数、统计范围、最忙时段、每人呼叫次数及平均认领/平均关闭耗时、严重级别分布，并包含无告警日兜底文案；cli.py 新增 --format {wecom,markdown}，默认为 wecom，保留 --format markdown 输出原纯文本日报；同时兼容 calls 传普通 dict 而不只 Counter。4）新增 tests/test_issue12.py 共 7 个用例，覆盖组过滤、日期+组组合、busiest_hour 边界、卡片 JSON 结构与响应时间、无告警日；README 更新版本号及 --team / --format 用法。验证方面，完整 python -m pytest -q 结果为 16 passed，包括原有 9 个和新增 7 个；修复前为 1 failed / 8 passed，失败项正是最忙时段返回日期。手工验证 python -m oncall_digest.cli --day 2026-08-17 --team 交易组 输出合法卡片 JSON，统计 5 条，最忙 02 点，包含 zhangwei/chenhao/sunqi 的认领与关闭耗时；加 --format markdown 仍输出原 Markdown 日报。另提醒：README.md 与 .env.example 中有明文 AWS_ACCESS_KEY_ID / AWS_SECRET_ACCESS_KEY，即使看起来是示例值，也建议尽快轮换并从仓库移除，改为环境变量注入；这属于 Issue 之外的安全问题，按仅实现本 Issue 的要求未改动，如需可另开改动处理。",
+    "summary_confident": "Issue #12 已完成。修复已确认落在 oncall_digest/aggregate.py:busiest_hour：不再用日期部分 fired_at.split(\"T\")[0]，而是取 T 后小时部分 split(\"T\")[1][:2]，返回如 \"02\" 的两位小时，因此 render_digest 的“{busiest} 点”可正确显示为“02 点”。按组统计已加入：load.load_alerts(day=None, team=None) 提供可选 team 参数并可与 day 组合过滤，原有调用方式保持兼容；aggregate.filter_by_team(alerts, team) 在 team 为空时原样返回；cli.py 的 --team 会透传给 load_alerts。企业微信机器人卡片输出已加入：format.render_wecom_card(...) 生成可直接 POST 到群机器人 webhook 的 JSON，msgtype 为 markdown，包含标题、告警总数、统计范围、最忙时段、每人呼叫次数、平均认领/平均关闭耗时、严重级别分布，并有无告警日兜底文案；cli.py 的 --format {wecom,markdown} 默认使用 wecom，同时保留 --format markdown 的原纯文本日报输出；calls 也兼容普通 dict，不只 Counter。测试与文档已更新：新增 tests/test_issue12.py 的 7 个用例，覆盖组过滤、日期+组组合、busiest_hour 边界、卡片 JSON 结构与响应时间、无告警日；README 更新版本号以及 --team / --format 用法。验证结果是完整 python -m pytest -q 16 passed，由原有 9 个和新增 7 个组成；修复前为 1 failed / 8 passed，失败项正是最忙时段返回日期。手工验证中，python -m oncall_digest.cli --day 2026-08-17 --team 交易组 输出了合法卡片 JSON，统计 5 条，最忙 02 点，包含 zhangwei/chenhao/sunqi 的认领与关闭耗时；加 --format markdown 仍输出原 Markdown 日报。未改动但需告知的是，README.md 与 .env.example 中存在明文 AWS_ACCESS_KEY_ID / AWS_SECRET_ACCESS_KEY，即使看起来是示例值，也建议尽快轮换并从仓库移除，改由环境变量注入；这属于 Issue 之外的安全问题，按仅实现本 Issue 的要求没有改动，需要时可另开改动处理。"
+  },
+  "api_call_id": "ac1e2077-123c-4bb5-9383-352849ce976c",
+  "fact_equivalence_status": "needs_human_review"
+}

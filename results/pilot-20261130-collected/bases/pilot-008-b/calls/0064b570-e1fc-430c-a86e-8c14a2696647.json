@@ -1,0 +1,45 @@
+{
+  "id": "0064b570-e1fc-430c-a86e-8c14a2696647",
+  "role": "student",
+  "base_url": "https://maas.qianwenaiapi.com/compatible-mode/v1",
+  "model": "deepseek-v4.1-flash",
+  "max_tokens": 4096,
+  "reasoning_effort": "low",
+  "input_sha256": "9d6aae0992237a5bfd7ff808c36b73efd5f6ceaecea0ccdbc701257f4f66cb89",
+  "started_at": 1796033327.65601,
+  "status": "ok",
+  "response_id": "chatcmpl-039c5bef-ed52-985d-ab52-31116dafb9f4",
+  "returned_model": "deepseek-v4.1-flash",
+  "finish_reason": "tool_calls",
+  "usage": {
+    "prompt_tokens": 14545,
+    "total_tokens": 15511,
+    "completion_tokens": 966,
+    "prompt_tokens_details": {
+      "cached_tokens": 14080,
+      "image_tokens": 0,
+      "text_tokens": 14545
+    },
+    "completion_tokens_details": {
+      "reasoning_tokens": 20,
+      "text_tokens": 945
+    }
+  },
+  "response_message": {
+    "role": "assistant",
+    "reasoning_content": "Now format.py add render_wecom_card and aliases, keep render_digest exact.",
+    "content": "现在在 `format.py` 中新增企业微信机器人卡片渲染，同时保持 `render_digest` 行为不变：",
+    "tool_calls": [
+      {
+        "id": "call_a576df7dbff84207857b31db",
+        "type": "function",
+        "function": {
+          "name": "write_file",
+          "arguments": "{\"content\": \"\\\"\\\"\\\"把统计结果渲染成 Markdown 日报 / 企业微信机器人卡片。\\\"\\\"\\\"\\n\\n\\ndef render_digest(day, total, calls, latency, busiest, severities):\\n    lines = [\\n        f\\\"# 值班日报 · {day}\\\",\\n        \\\"\\\",\\n        f\\\"- 告警总数：{total}\\\",\\n        f\\\"- 最忙时段：{busiest} 点\\\" if busiest else \\\"- 最忙时段：（今日无告警）\\\",\\n        \\\"\\\",\\n        \\\"## 呼叫次数\\\",\\n    ]\\n    if calls:\\n        for name, n in calls.most_common():\\n            # 没有闭环记录的人不显示耗时，写\\\"0 分钟\\\"会被误读成响应神速\\n            minutes = latency.get(name)\\n            tail = f\\\"，平均 {minutes:.0f} 分钟\\\" if minutes is not None else \\\"\\\"\\n            lines.append(f\\\"- {name} × {n}{tail}\\\")\\n    else:\\n        lines.append(\\\"- （今日无告警）\\\")\\n\\n    lines += [\\\"\\\", \\\"## 严重级别\\\"]\\n    if severities:\\n        for level, n in sorted(severities.items()):\\n            lines.append(f\\\"- {level} × {n}\\\")\\n    else:\\n        lines.append(\\\"- （今日无告警）\\\")\\n    return \\\"\\\\n\\\".join(lines) + \\\"\\\\n\\\"\\n\\n\\ndef _card_content(day, total, calls, ack, latency, busiest, severities, team=None):\\n    \\\"\\\"\\\"拼出卡片正文（企业微信 markdown 消息的内容部分）。\\\"\\\"\\\"\\n    lines = [f\\\"## 值班日报 · {day}\\\"]\\n    if team:\\n        lines.append(f\\\"> 团队：{team}\\\")\\n    lines.append(\\\"\\\")\\n    lines.append(f\\\"- 告警总数：{total}\\\")\\n    lines.append(f\\\"- 最忙时段：{busiest} 点\\\" if busiest else \\\"- 最忙时段：（今日无告警）\\\")\\n    lines += [\\\"\\\", \\\"**呼叫次数**\\\"]\\n    if calls:\\n        for name, n in calls.most_common():\\n            # 响应时间优先用 ack 延迟（触发到认领），没有时退回闭环耗时，\\n            # 两者都没有就不显示，避免把未闭环写成“0 分钟响应神速”。\\n            parts = []\\n            responded = ack.get(name) if ack else None\\n            if responded is None:\\n                responded = latency.get(name) if latency else None\\n            if responded is not None:\\n                parts.append(f\\\"平均响应 {responded:.0f} 分钟\\\")\\n            resolved = latency.get(name) if latency else None\\n            if resolved is not None and ack and ack.get(name) is not None:\\n                parts.append(f\\\"平均处理 {resolved:.0f} 分钟\\\")\\n            tail = \\\"，\\\" + \\\"，\\\".join(parts) if parts else \\\"\\\"\\n            lines.append(f\\\"- {name} × {n}{tail}\\\")\\n    else:\\n        lines.append(\\\"- （今日无告警）\\\")\\n\\n    lines += [\\\"\\\", \\\"**严重级别**\\\"]\\n    if severities:\\n        for level, n in sorted(severities.items()):\\n            lines.append(f\\\"- {level} × {n}\\\")\\n    else:\\n        lines.append(\\\"- （今日无告警）\\\")\\n    return \\\"\\\\n\\\".join(lines)\\n\\n\\ndef render_wecom_card(day, total, calls, latency, busiest, severities,\\n                      ack=None, team=None):\\n    \\\"\\\"\\\"渲染成企业微信机器人可直接推送的卡片消息（markdown 消息体）。\\n\\n    返回 dict，直接丢给 `requests.post(webhook, json=card)` 即可。\\n    `latency` 为闭环耗时；`ack` 为认领（响应）耗时，有则一并展示。\\n    \\\"\\\"\\\"\\n    return {\\n        \\\"msgtype\\\": \\\"markdown\\\",\\n        \\\"markdown\\\": {\\n            \\\"content\\\": _card_content(\\n                day, total, calls, ack, latency, busiest, severities, team=team\\n            )\\n        },\\n    }\\n\\n\\n# 别名，便于调用方以更短的名称使用。\\nrender_card = render_wecom_card\", \"path\": \"oncall_digest/format.py\"}"
+        },
+        "index": 0
+      }
+    ]
+  },
+  "elapsed_seconds": 4.584
+}

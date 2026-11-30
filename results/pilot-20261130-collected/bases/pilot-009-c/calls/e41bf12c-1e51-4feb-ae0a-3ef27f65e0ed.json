@@ -1,0 +1,45 @@
+{
+  "id": "e41bf12c-1e51-4feb-ae0a-3ef27f65e0ed",
+  "role": "student",
+  "base_url": "https://maas.qianwenaiapi.com/compatible-mode/v1",
+  "model": "deepseek-v4.1-flash",
+  "max_tokens": 4096,
+  "reasoning_effort": "low",
+  "input_sha256": "b30159703139d8d8033deb6c5a9de40a91a7bbfc6a63676b226d64349ca4d735",
+  "started_at": 1796033399.816084,
+  "status": "ok",
+  "response_id": "chatcmpl-0ef639c3-e251-9950-b4a5-7a4118d3a25d",
+  "returned_model": "deepseek-v4.1-flash",
+  "finish_reason": "tool_calls",
+  "usage": {
+    "prompt_tokens": 16606,
+    "total_tokens": 17977,
+    "completion_tokens": 1371,
+    "prompt_tokens_details": {
+      "cached_tokens": 15744,
+      "image_tokens": 0,
+      "text_tokens": 16606
+    },
+    "completion_tokens_details": {
+      "reasoning_tokens": 133,
+      "text_tokens": 1237
+    }
+  },
+  "response_message": {
+    "role": "assistant",
+    "reasoning_content": "Now report.py. Need count helpers. Write full file.\n\nDefine RISK_LEVELS order? Summary.\n\nFor JSON compatibility, build dict.\n\nMarkdown unknown section label \"未知许可证\". Include summary \"- 未知许可证：n\"? Note existing summary doesn't have medium count. Add \"需评估\" and \"有风险\". But keep required.\n\nImplement count_risks(classified)->dict.\n\nShould incompatible in markdown? Nice touch maybe a note, but not needed. Keep simple.\n\nSeverity order high 0, unknown 1, medium 2, low 3.\n\nFor empty manifest still works.\n\nrender_json deterministic sort. Let's write.",
+    "content": "",
+    "tool_calls": [
+      {
+        "id": "call_50287dc9086941c48bac594d",
+        "type": "function",
+        "function": {
+          "name": "write_file",
+          "arguments": "{\"content\": \"\\\"\\\"\\\"把分级结果渲染成 Markdown / JSON 报告。\\\"\\\"\\\"\\nimport json\\n\\nfrom .classify import UNKNOWN, is_incompatible\\n\\n# 渲染顺序按危险程度从高到低；SEVERITY 里没有的等级排在最后，避免直接 KeyError。\\n# unknown 排在 high 之后：它不是\\\"没风险\\\"，而是\\\"看不出来\\\"，同样需要优先处理。\\nSEVERITY = {\\\"high\\\": 0, \\\"unknown\\\": 1, \\\"medium\\\": 2, \\\"low\\\": 3}\\nLABEL = {\\n    \\\"high\\\": \\\"高风险\\\",\\n    \\\"unknown\\\": \\\"未知许可证\\\",\\n    \\\"medium\\\": \\\"需评估\\\",\\n    \\\"low\\\": \\\"低风险\\\",\\n}\\n\\n# 有风险 = 不是明确低风险的那些（high / medium / unknown）。\\nRISKY_LEVELS = (\\\"high\\\", \\\"medium\\\", UNKNOWN)\\n\\n\\ndef group_by_risk(classified):\\n    \\\"\\\"\\\"等级 → 该等级下的依赖列表。\\\"\\\"\\\"\\n    groups = {}\\n    for dep in classified:\\n        groups.setdefault(dep[\\\"risk\\\"], []).append(dep)\\n    return groups\\n\\n\\ndef _ordered_levels(groups):\\n    return sorted(groups, key=lambda level: (SEVERITY.get(level, 99), level))\\n\\n\\ndef summarize(classified):\\n    \\\"\\\"\\\"统计台账要用的数字。所有口径都放在这里，Markdown 和 JSON 共用。\\\"\\\"\\\"\\n    groups = group_by_risk(classified)\\n    manual = [dep for dep in classified if dep[\\\"manual_review\\\"]]\\n    incompatible = [dep for dep in classified if dep.get(\\\"incompatible\\\", is_incompatible(dep.get(\\\"license\\\")))]\\n    counts = {\\n        \\\"total\\\": len(classified),\\n        \\\"high\\\": len(groups.get(\\\"high\\\", [])),\\n        \\\"medium\\\": len(groups.get(\\\"medium\\\", [])),\\n        \\\"low\\\": len(groups.get(\\\"low\\\", [])),\\n        \\\"unknown\\\": len(groups.get(UNKNOWN, [])),\\n        \\\"manual_review\\\": len(manual),\\n        \\\"incompatible\\\": len(incompatible),\\n    }\\n    counts[\\\"risky\\\"] = sum(counts[level] for level in RISKY_LEVELS)\\n    return counts\\n\\n\\ndef render_markdown(project, classified):\\n    \\\"\\\"\\\"渲染完整报告。\\\"\\\"\\\"\\n    groups = group_by_risk(classified)\\n    manual = [dep for dep in classified if dep[\\\"manual_review\\\"]]\\n    counts = summarize(classified)\\n    lines = [\\n        f\\\"# {project} 依赖许可证审计\\\",\\n        \\\"\\\",\\n        f\\\"- 依赖总数：{counts['total']}\\\",\\n        f\\\"- 高风险：{counts['high']}\\\",\\n        f\\\"- 需评估：{counts['medium']}\\\",\\n        f\\\"- 未知许可证：{counts['unknown']}\\\",\\n        f\\\"- 有风险（非低风险）：{counts['risky']}\\\",\\n        f\\\"- 许可证不兼容：{counts['incompatible']}\\\",\\n        f\\\"- 需人工确认：{counts['manual_review']}\\\",\\n        \\\"\\\",\\n    ]\\n    if not classified:\\n        lines.append(\\\"清单为空，没有可审计的依赖。\\\")\\n        return \\\"\\\\n\\\".join(lines) + \\\"\\\\n\\\"\\n\\n    for level in _ordered_levels(groups):\\n        lines.append(f\\\"## {LABEL.get(level, level)}\\\")\\n        for dep in sorted(groups[level], key=lambda d: d[\\\"name\\\"]):\\n            scope = \\\"直接\\\" if dep[\\\"direct\\\"] else \\\"间接\\\"\\n            lines.append(\\n                f\\\"- {dep['name']} {dep['version']} — {dep['license'] or '清单未填'}（{scope}依赖）\\\"\\n            )\\n        lines.append(\\\"\\\")\\n\\n    lines.append(\\\"## 需人工确认\\\")\\n    if manual:\\n        for dep in sorted(manual, key=lambda d: d[\\\"name\\\"]):\\n            lines.append(f\\\"- {dep['name']} {dep['version']} — {dep['license'] or '清单未填'}\\\")\\n    else:\\n        lines.append(\\\"- （无）\\\")\\n    return \\\"\\\\n\\\".join(lines) + \\\"\\\\n\\\"\\n\\n\\ndef _sort_key(dep):\\n    return (SEVERITY.get(dep.get(\\\"risk\\\"), 99), dep.get(\\\"name\\\", \\\"\\\"))\\n\\n\\ndef build_report(project, classified):\\n    \\\"\\\"\\\"构造结构化报告，供 JSON 输出和 CI 统计使用。\\\"\\\"\\\"\\n    counts = summarize(classified)\\n    ordered = sorted(classified, key=_sort_key)\\n    incompatible = [\\n        dep\\n        for dep in ordered\\n        if dep.get(\\\"incompatible\\\", is_incompatible(dep.get(\\\"license\\\")))\\n    ]\\n    manual = [dep for dep in ordered if dep.get(\\\"manual_review\\\")]\\n    return {\\n        \\\"project\\\": project,\\n        \\\"summary\\\": counts,\\n        # 兼容按顶层字段取计数的用法，和 summary 内容一致。\\n        \\\"counts\\\": dict(counts),\\n        \\\"dependencies\\\": [dict(dep) for dep in ordered],\\n        # CI 要能直接筛出许可证不兼容的依赖，不用再解析 Markdown。\\n        \\\"incompatible\\\": [dict(dep) for dep in incompatible],\\n        \\\"needs_manual_review\\\": [dict(dep) for dep in manual],\\n    }\\n\\n\\n# 常见别名，方便调用方按自己的习惯取名。\\nto_dict = build_report\\n\\n\\ndef render_json(project, classified, indent=2):\\n    \\\"\\\"\\\"渲染 JSON 报告（字符串）。\\\"\\\"\\\"\\n    return json.dumps(build_report(project, classified), ensure_ascii=False, indent=indent) + \\\"\\\\n\\\"\", \"path\": \"dep_audit/report.py\"}"
+        },
+        "index": 0
+      }
+    ]
+  },
+  "elapsed_seconds": 8.037
+}

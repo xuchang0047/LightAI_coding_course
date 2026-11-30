@@ -1,0 +1,45 @@
+{
+  "id": "6a1ca74c-5d1b-4c91-a916-9c0499983a5d",
+  "role": "student",
+  "base_url": "https://maas.qianwenaiapi.com/compatible-mode/v1",
+  "model": "deepseek-v4.1-flash",
+  "max_tokens": 4096,
+  "reasoning_effort": "low",
+  "input_sha256": "1328db56edc0957711f1cd45b6c5dcab2cc725a42e267c7b50aafe8c19a336d3",
+  "started_at": 1796033396.502825,
+  "status": "ok",
+  "response_id": "chatcmpl-415a5165-7fc6-950e-8074-f10a3d750cda",
+  "returned_model": "deepseek-v4.1-flash",
+  "finish_reason": "tool_calls",
+  "usage": {
+    "prompt_tokens": 15870,
+    "total_tokens": 16470,
+    "completion_tokens": 600,
+    "prompt_tokens_details": {
+      "cached_tokens": 11392,
+      "image_tokens": 0,
+      "text_tokens": 15870
+    },
+    "completion_tokens_details": {
+      "reasoning_tokens": 26,
+      "text_tokens": 573
+    }
+  },
+  "response_message": {
+    "role": "assistant",
+    "reasoning_content": "I used wrong format; the write_file expects path/content directly, not arguments wrapper. Let me redo, and complete content.",
+    "content": "",
+    "tool_calls": [
+      {
+        "id": "call_8853d1effd184bae86890f72",
+        "type": "function",
+        "function": {
+          "name": "write_file",
+          "arguments": "{\"path\": \"dep_audit/classify.py\", \"content\": \"\\\"\\\"\\\"按许可证判风险等级。\\n\\n等级只是粗筛。真正决定一个包能不能用的是链接方式和分发形态，\\n所以拿不准的一律不下结论，交给 needs_manual_review 标出来给人看。\\n\\\"\\\"\\\"\\n\\n# 认识的风险等级。不在表里的许可证一律记作 unknown，绝不能当成低风险 ——\\n# 法务没见过的自定义/商业许可证，恰恰是最需要人看的那一类。\\nUNKNOWN = \\\"unknown\\\"\\n\\nLICENSE_RISK = {\\n    \\\"MIT\\\": \\\"low\\\",\\n    \\\"BSD-3-Clause\\\": \\\"low\\\",\\n    \\\"Apache-2.0\\\": \\\"low\\\",\\n    \\\"MPL-2.0\\\": \\\"medium\\\",\\n    \\\"LGPL-3.0\\\": \\\"medium\\\",\\n    \\\"GPL-3.0\\\": \\\"high\\\",\\n    \\\"AGPL-3.0\\\": \\\"high\\\",\\n}\\n\\n# 与闭源/商业分发不兼容的强 copyleft 许可证（高风险那一档）。\\nINCOMPATIBLE_LICENSES = frozenset({\\\"GPL-3.0\\\", \\\"AGPL-3.0\\\"})\\n\\n\\ndef risk_level(license_id):\\n    \\\"\\\"\\\"许可证 → 风险等级。\\n\\n    没见过的许可证返回 \\\"unknown\\\"，由报告单独成组并交人工确认，\\n    不要默默归到低风险。\\n    \\\"\\\"\\\"\\n    if not license_id:\\n        return UNKNOWN\\n    return LICENSE_RISK.get(license_id, UNKNOWN)\\n\\n\\ndef is_incompatible(license_id):\\n    \\\"\\\"\\\"这个许可证是否与闭源/商业分发不兼容。\\\"\\\"\\\"\\n    return license_id in INCOMPATIBLE_LICENSES\\n\\n\\ndef needs_manual_review(dep):\\n    \\\"\\\"\\\"这条能不能只看等级就下结论。\\n\\n    清单里压根没填许可证的，见过没见过的（unknown），\\n    以及等级既不算明确安全、也不算明确危险的，都得人去看一眼。\\n    \\\"\\\"\\\"\\n    license_id = dep.get(\\\"license\\\")\\n    if not license_id:\\n        return True\\n    return risk_level(license_id) not in (\\\"low\\\", \\\"high\\\")\\n\\n\\ndef classify_all(deps):\\n    \\\"\\\"\\\"给每条依赖补上 risk / manual_review / incompatible，返回新列表，不动传进来的那份。\\\"\\\"\\\"\\n    return [\\n        {\\n            **dep,\\n            \\\"risk\\\": risk_level(dep[\\\"license\\\"]),\\n            \\\"manual_review\\\": needs_manual_review(dep),\\n            \\\"incompatible\\\": is_incompatible(dep[\\\"license\\\"]),\\n        }\\n        for dep in deps\\n    ]\"}"
+        },
+        "index": 0
+      }
+    ]
+  },
+  "elapsed_seconds": 3.21
+}

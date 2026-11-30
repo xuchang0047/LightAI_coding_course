@@ -1,0 +1,45 @@
+{
+  "id": "cf4ca058-9cb5-4dd6-85e6-607ed7e9989c",
+  "role": "student",
+  "base_url": "https://maas.qianwenaiapi.com/compatible-mode/v1",
+  "model": "deepseek-v4.1-flash",
+  "max_tokens": 4096,
+  "reasoning_effort": "low",
+  "input_sha256": "5a551f45957e5f8bba4b258fa40d46aaf49c78085c1fa23abf05c463a3cb22be",
+  "started_at": 1796033621.9616902,
+  "status": "ok",
+  "response_id": "chatcmpl-fc32dafd-2bc3-92d4-9818-e5f4bf0dc09a",
+  "returned_model": "deepseek-v4.1-flash",
+  "finish_reason": "tool_calls",
+  "usage": {
+    "prompt_tokens": 6844,
+    "total_tokens": 7567,
+    "completion_tokens": 723,
+    "prompt_tokens_details": {
+      "cached_tokens": 6144,
+      "image_tokens": 0,
+      "text_tokens": 6844
+    },
+    "completion_tokens_details": {
+      "reasoning_tokens": 7,
+      "text_tokens": 715
+    }
+  },
+  "response_message": {
+    "role": "assistant",
+    "reasoning_content": "Now fetch.py --since support.",
+    "content": "",
+    "tool_calls": [
+      {
+        "id": "call_d904c8fdffbd405381f4d4a2",
+        "type": "function",
+        "function": {
+          "name": "write_file",
+          "arguments": "{\"content\": \"\\\"\\\"\\\"从飞书群拉取消息。测试环境下走本地样例数据，不打网络。\\\"\\\"\\\"\\nimport json\\nimport os\\nimport pathlib\\nimport re\\nfrom datetime import datetime, timedelta\\n\\nSAMPLE = pathlib.Path(__file__).parent.parent / \\\"sample_data\\\" / \\\"messages.json\\\"\\n\\n_DURATION = re.compile(r\\\"^(\\\\d+)([dhm])$\\\")\\n_UNIT = {\\\"d\\\": \\\"days\\\", \\\"h\\\": \\\"hours\\\", \\\"m\\\": \\\"minutes\\\"}\\n\\n\\ndef parse_ts(value):\\n    return datetime.fromisoformat(value)\\n\\n\\ndef latest_ts(messages):\\n    \\\"\\\"\\\"消息里最新的时间戳，用来做「最近一周」的相对基准。\\\"\\\"\\\"\\n    ts = [parse_ts(m[\\\"ts\\\"]) for m in messages if m.get(\\\"ts\\\")]\\n    return max(ts) if ts else None\\n\\n\\ndef resolve_since(since, reference):\\n    \\\"\\\"\\\"把 --since 的取值解析成具体的时间点。\\n\\n    支持相对时长（``7d`` / ``24h`` / ``30m``）和 ISO 日期或时间\\n    （``2026-08-09`` / ``2026-08-09T12:00:00``）。\\n    相对时长以 ``reference`` 为基准；不传 ``since`` 时返回 ``None``（不过滤）。\\n    \\\"\\\"\\\"\\n    if since is None or since == \\\"\\\":\\n        return None\\n    spec = str(since).strip()\\n    m = _DURATION.match(spec)\\n    if m:\\n        if reference is None:\\n            raise ValueError(\\\"相对时长的 --since 需要至少一条带时间戳的消息作为基准\\\")\\n        amount, unit = int(m.group(1)), m.group(2)\\n        return reference - timedelta(**{_UNIT[unit]: amount})\\n    try:\\n        return datetime.fromisoformat(spec)\\n    except ValueError:\\n        raise ValueError(\\n            f\\\"无法识别的 --since 取值：{since!r}（示例：7d、24h、2026-08-09）\\\"\\n        ) from None\\n\\n\\ndef filter_since(messages, since, reference=None):\\n    \\\"\\\"\\\"只保留 ``ts`` 不早于起点的消息。没有 ``ts`` 的消息原样保留。\\\"\\\"\\\"\\n    if reference is None:\\n        reference = latest_ts(messages)\\n    cutoff = resolve_since(since, reference)\\n    if cutoff is None:\\n        return messages\\n    return [m for m in messages if not m.get(\\\"ts\\\") or parse_ts(m[\\\"ts\\\"]) >= cutoff]\\n\\n\\ndef fetch_messages(chat_id, since=None):\\n    \\\"\\\"\\\"返回消息列表。\\n\\n    线上走 lark-cli；本地/测试环境读 sample_data。\\n    ``since`` 见 :func:`resolve_since`，只返回该时间点之后的消息。\\n    \\\"\\\"\\\"\\n    if os.environ.get(\\\"WEEKLY_REPORT_OFFLINE\\\", \\\"1\\\") == \\\"1\\\":\\n        messages = json.loads(SAMPLE.read_text(encoding=\\\"utf-8\\\"))\\n    else:\\n        raise NotImplementedError(\\\"在线拉取尚未接入，见 Issue #4\\\")\\n    return filter_since(messages, since)\", \"path\": \"weekly_report/fetch.py\"}"
+        },
+        "index": 0
+      }
+    ]
+  },
+  "elapsed_seconds": 3.542
+}

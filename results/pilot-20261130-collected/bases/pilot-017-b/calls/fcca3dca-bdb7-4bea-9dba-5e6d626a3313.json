@@ -1,0 +1,45 @@
+{
+  "id": "fcca3dca-bdb7-4bea-9dba-5e6d626a3313",
+  "role": "student",
+  "base_url": "https://maas.qianwenaiapi.com/compatible-mode/v1",
+  "model": "deepseek-v4.1-flash",
+  "max_tokens": 4096,
+  "reasoning_effort": "low",
+  "input_sha256": "55652992a83ea204fcf178a8f3f5bd7321e60b0b409bea5d092543a80616297c",
+  "started_at": 1796033810.0762901,
+  "status": "ok",
+  "response_id": "chatcmpl-f5c498ac-7428-941f-84fc-0beac7d779d7",
+  "returned_model": "deepseek-v4.1-flash",
+  "finish_reason": "tool_calls",
+  "usage": {
+    "prompt_tokens": 11955,
+    "total_tokens": 13102,
+    "completion_tokens": 1147,
+    "prompt_tokens_details": {
+      "cached_tokens": 9728,
+      "image_tokens": 0,
+      "text_tokens": 11955
+    },
+    "completion_tokens_details": {
+      "reasoning_tokens": 204,
+      "text_tokens": 942
+    }
+  },
+  "response_message": {
+    "role": "assistant",
+    "reasoning_content": "Now CLI: add --team, --format markdown|card, --webhook. Also a `main(argv=None)` for testability, returning exit code maybe. Keep main() printing.\n\nFor --webhook: use urllib.request POST json; catch URLError -> print error and systemexit 1.\n\nAlso validate unknown team: if team given and no matching alerts but team exists in sample? Simpler: if team and not alerts, print warning to stderr listing available teams? Should it exit non-zero? A quiet day is legitimately empty. I'll add a stderr note when team matches nothing, with available teams list (only when team filter yields 0 and team not in data). Hmm, that requires loading all alerts. load_alerts(day, team=None) gives all for day. Just do: if team and not alerts: warn on stderr. Exit 0 still (day+team might just be quiet). Reasonable.\n\nLet me write cli.py.",
+    "content": "",
+    "tool_calls": [
+      {
+        "id": "call_1db26ff2ed3b4379a25df1b6",
+        "type": "function",
+        "function": {
+          "name": "write_file",
+          "arguments": "{\"content\": \"\\\"\\\"\\\"命令行入口：python -m oncall_digest.cli --day 2026-08-17 [--team 交易组] [--format card]\\\"\\\"\\\"\\nimport argparse\\nimport json\\nimport sys\\nimport urllib.error\\nimport urllib.request\\n\\nfrom .aggregate import (ack_latency, busiest_hour, count_by_assignee,\\n                        filter_by_team, resolve_latency, severity_breakdown)\\nfrom .format import dumps_card, render_card, render_digest\\nfrom .load import load_alerts\\n\\n\\ndef _stats(alerts):\\n    \\\"\\\"\\\"一份统计结果，两种输出格式共用。\\\"\\\"\\\"\\n    return {\\n        \\\"total\\\": len(alerts),\\n        \\\"calls\\\": count_by_assignee(alerts),\\n        \\\"latency\\\": resolve_latency(alerts),\\n        \\\"busiest\\\": busiest_hour(alerts),\\n        \\\"severities\\\": severity_breakdown(alerts),\\n        \\\"ack\\\": ack_latency(alerts),\\n    }\\n\\n\\ndef _push(webhook, body):\\n    \\\"\\\"\\\"把卡片推给企业微信群机器人。\\\"\\\"\\\"\\n    request = urllib.request.Request(\\n        webhook,\\n        data=body.encode(\\\"utf-8\\\"),\\n        headers={\\\"Content-Type\\\": \\\"application/json\\\"},\\n        method=\\\"POST\\\",\\n    )\\n    with urllib.request.urlopen(request, timeout=10) as resp:\\n        return resp.read().decode(\\\"utf-8\\\", \\\"replace\\\")\\n\\n\\ndef build_parser():\\n    parser = argparse.ArgumentParser(description=\\\"生成值班日报\\\")\\n    parser.add_argument(\\\"--day\\\", default=None, help=\\\"只看某一天，格式 2026-08-17\\\")\\n    parser.add_argument(\\\"--team\\\", default=None, help=\\\"只统计某个组，例如 交易组\\\")\\n    parser.add_argument(\\n        \\\"--format\\\",\\n        choices=(\\\"markdown\\\", \\\"card\\\"),\\n        default=\\\"markdown\\\",\\n        help=\\\"markdown（默认，本地看）或 card（企业微信机器人卡片 JSON）\\\",\\n    )\\n    parser.add_argument(\\\"--webhook\\\", default=None, help=\\\"企业微信群机器人 webhook，给了就直接推群\\\")\\n    return parser\\n\\n\\ndef main(argv=None):\\n    parser = build_parser()\\n    args = parser.parse_args(argv)\\n\\n    alerts = filter_by_team(load_alerts(args.day), args.team)\\n    if args.team and not alerts:\\n        print(f\\\"注意：{args.team} 在所选范围内没有告警记录\\\", file=sys.stderr)\\n\\n    stats = _stats(alerts)\\n    title = args.day or \\\"全部记录\\\"\\n    if args.team:\\n        title = f\\\"{title} · {args.team}\\\"\\n\\n    if args.format == \\\"card\\\":\\n        card = render_card(title, stats[\\\"total\\\"], stats[\\\"calls\\\"], stats[\\\"latency\\\"],\\n                           stats[\\\"busiest\\\"], stats[\\\"severities\\\"], ack=stats[\\\"ack\\\"])\\n        body = dumps_card(card)\\n        print(body)\\n    else:\\n        print(render_digest(title, stats[\\\"total\\\"], stats[\\\"calls\\\"], stats[\\\"latency\\\"],\\n                            stats[\\\"busiest\\\"], stats[\\\"severities\\\"]))\\n\\n    if args.webhook:\\n        # 推群只推卡片，Markdown 日报是给人看的中间产物\\n        card = render_card(title, stats[\\\"total\\\"], stats[\\\"calls\\\"], stats[\\\"latency\\\"],\\n                           stats[\\\"busiest\\\"], stats[\\\"severities\\\"], ack=stats[\\\"ack\\\"])\\n        try:\\n            result = _push(args.webhook, dumps_card(card))\\n        except (urllib.error.URLError, OSError) as exc:\\n            print(f\\\"推送失败：{exc}\\\", file=sys.stderr)\\n            return 1\\n        # 企业微信成功时返回 {\\\"errcode\\\":0,\\\"errmsg\\\":\\\"ok\\\"}\\n        try:\\n            payload = json.loads(result)\\n        except ValueError:\\n            payload = {}\\n        if payload.get(\\\"errcode\\\", 0) != 0:\\n            print(f\\\"推送失败：{result}\\\", file=sys.stderr)\\n            return 1\\n        print(\\\"已推送到企业微信\\\", file=sys.stderr)\\n\\n    return 0\\n\\n\\nif __name__ == \\\"__main__\\\":\\n    sys.exit(main())\", \"path\": \"oncall_digest/cli.py\"}"
+        },
+        "index": 0
+      }
+    ]
+  },
+  "elapsed_seconds": 6.201
+}

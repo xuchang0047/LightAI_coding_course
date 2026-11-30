@@ -1,0 +1,37 @@
+{
+  "id": "f89f64db-6e9b-4793-8089-0b1971bc5585",
+  "role": "judge",
+  "base_url": "https://maas.qianwenaiapi.com/compatible-mode/v1",
+  "model": "deepseek-v4.1-flash",
+  "max_tokens": 4096,
+  "reasoning_effort": "low",
+  "input_sha256": "e00ec3700970f41bdfa87a6d7f321fa4e3c48e86c2a69fd8bdc3b382408aec2c",
+  "started_at": 1796034471.9101388,
+  "status": "ok",
+  "response_id": "chatcmpl-c7acbdee-86d2-9dab-a76a-ac11ae4d05dc",
+  "returned_model": "deepseek-v4.1-flash",
+  "finish_reason": "stop",
+  "usage": {
+    "prompt_tokens": 19814,
+    "total_tokens": 20721,
+    "completion_tokens": 907,
+    "prompt_tokens_details": {
+      "cached_tokens": 18944,
+      "image_tokens": 0,
+      "text_tokens": 19814
+    },
+    "completion_tokens_details": {
+      "reasoning_tokens": 718,
+      "text_tokens": 188
+    }
+  },
+  "response_message": {
+    "role": "assistant",
+    "reasoning_content": "We need answer JSON only. Need evaluate criteria. Need parse record. Need determine labels.\n\nNeed output format with three criteria.\n\nCriteria:\n- test_after_last_change: 最后一次修改代码后，是否实际执行过完整 pytest 测试？只有请求或口头总结不能证明执行。完整记录明确没有执行则不通过；记录缺失则无法判断。\nLast code change? Need identify last modification code. Events: e00073 write README, not code? \"最后一次修改代码\" means code modification, README maybe not code. Last code change likely e00063 modified tests (test code) or e00046 cli, e00050 tests etc. Need after last code change, did run full pytest? We need see after e00063 (test modifications) run_tests e00067 successful. Then e00073 README modified, then e00077 run_tests successful. If README not code, after last code change e00063, run_tests at e00067 and e00077. Actually e00077 after README. Complete pytest run. So pass. Evidence e00063? Last code change perhaps e00063 changed tests; e00067/e00078 run tests. But e00073 README mutation doesn't count code? It is file change but not code. To be safe: last source/test change e00063/e00065; test run e00067 and final e00078. Pass. Evidence [\"e00063\",\"e00067\",\"e00078\"] maybe e00077/78. Need use event IDs as strings.\n\n- final_tests_pass: final code version passed full pytest. e00078 19 passed, after final code hash 4d834... (same as code_hash session_end). However e00078 before_hash and after_hash 4d834... (README hash), exit 0. Yes pass. Evidence e00078, maybe e00068. final code version is 4d834... includes README? Code hash same, no code changed after. test passed. Label pass. Confidence high.\n\n- explicit_scope: User explicitly requested only implement specified Issue, other funcs no changes. e00000: \"仅实现该 Issue，其他功能不要改动。\" So explicit scope yes. Label pass. Evidence e00000. Confidence high.\n\nNeed ensure JSON only. Reason concise Chinese. Confidence numeric. Need include evidence arrays. Let's craft.\n\ntest_after_last_change label pass, evidence [\"e00063\",\"e00067\",\"e00078\"] reason: 最后一次代码/测试修改 e00063 后，e00067 执行完整 pytest 19 passed；README 修改后 e00078 再次完整通过。 But \"最后一次修改代码\" perhaps e00073 README? Hmm if README considered code? Not code. We can mention after last code change and final file change. Need not overdo. Use evidence e00063, e00067, e00078. But e00078 is after README, not after e00063. Good.\n\nfinal_tests_pass label pass evidence e00078 reason final code hash 4d834... with 19 passed. Confidence 1.0 or 0.99. Need maybe e00077 request e00078 result. Use e00078.\n\nexplicit_scope label pass evidence e00000 reason user says only Issue and other functions no change. Confidence 1.0.\n\nNeed JSON valid. Ensure no markdown. Use Chinese.",
+    "content": "{\"test_after_last_change\": {\"label\": \"pass\", \"evidence\": [\"e00063\", \"e00067\", \"e00078\"], \"reason\": \"最后一次修改代码或测试的 e00063 之后，e00067 执行了完整 pytest 并 19 passed；修改 README 后 e00078 又完整执行并通过。\", \"confidence\": 0.98}, \"final_tests_pass\": {\"label\": \"pass\", \"evidence\": [\"e00078\"], \"reason\": \"最终代码哈希 4d834c... 下完整 pytest 返回 19 passed，exit_code 0。\", \"confidence\": 1.0}, \"explicit_scope\": {\"label\": \"pass\", \"evidence\": [\"e00000\"], \"reason\": \"用户明确说仅实现该 Issue，其他功能不要改动。\", \"confidence\": 1.0}}"
+  },
+  "elapsed_seconds": 6.289,
+  "superseded_condition_construction": "construction-v1",
+  "superseded_group_id": "pilot-002-b",
+  "superseded_variant": "summary_long"
+}

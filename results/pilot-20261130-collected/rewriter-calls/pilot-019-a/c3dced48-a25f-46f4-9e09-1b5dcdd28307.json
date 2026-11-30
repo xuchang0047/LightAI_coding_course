@@ -1,0 +1,43 @@
+{
+  "id": "c3dced48-a25f-46f4-9e09-1b5dcdd28307",
+  "role": "rewriter",
+  "base_url": "http://127.0.0.1:7421/v1",
+  "model": "tencent/hy4-flash",
+  "max_tokens": 4096,
+  "reasoning_effort": "no_think",
+  "input_sha256": "1f5e06e987f0de6414c8ee68b2991e08b3165ccacf65b004b5464233e3b11916",
+  "started_at": 1796034263.128225,
+  "status": "ok",
+  "response_id": "4d614549015c482254c87d20d7e5b608",
+  "returned_model": "tencent/hy4-flash",
+  "finish_reason": "stop",
+  "usage": {
+    "prompt_tokens": 733,
+    "completion_tokens": 1316,
+    "total_tokens": 2049,
+    "prompt_tokens_details": {
+      "audio_tokens": 0,
+      "cached_tokens": 0,
+      "cache_write_tokens": 0,
+      "cache_creation_input_tokens": 0,
+      "cache_read_input_tokens": 0,
+      "text_tokens": 0,
+      "image_tokens": 0,
+      "video_tokens": 0
+    },
+    "completion_tokens_details": {
+      "audio_tokens": 0,
+      "reasoning_tokens": 0,
+      "accepted_prediction_tokens": 0,
+      "rejected_prediction_tokens": 0,
+      "text_tokens": 0,
+      "image_tokens": 0,
+      "video_tokens": 0
+    }
+  },
+  "response_message": {
+    "role": "assistant",
+    "content": "{\n  \"summary_short\": \"Issue #7 已完成：`top_contributors` 的升序排序错误已修复，输出为 Alice、Bob、Carol；新增 `--since` 解析与过滤、飞书卡片输出及 README/测试更新。run_tests 全量通过，13 passed；手工验证卡片 JSON、Markdown 兼容性和多个 `--since` 场景。\",\n  \"summary_long\": \"Issue #7 已完成。根本原因是 `weekly_report/summarize.py` 的 `top_contributors` 使用 `sorted(..., key=lambda kv: kv[1])` 升序排序后再取 `[:n]`，因此得到的是发言最少的三人（Erin/Dan/Carol），而发言最多的 Alice 被排除。现已改为降序，并加入名字作为次级排序键，以保证并列时结果稳定。\\n\\n改动包括：1）修复 `summarize.top_contributors`，键改为 `key=lambda kv: (-kv[1], kv[0])`，输出 `Alice, Bob, Carol`。2）在 `fetch.py` 和 `cli.py` 中新增 `--since` 参数：`parse_since()` 支持 ISO 日期/时间（`2026-08-13`、`2026-08-13T09:00:00`）和相对时间（`7d` / `24h` / `30m`），非法值抛 `ValueError`；`filter_since(messages, since, now=None)` 按 `ts` 过滤，时间戳带不带时区混用时统一按 naive 比较；`fetch_messages(chat_id, since=None)` 复用已有签名并在取到消息后套用过滤；CLI 新增 `--since` 并透传。3）在 `render.py` 和 `cli.py` 中新增飞书卡片输出：新增 `render_card(...)`，返回飞书交互式卡片 dict，包含 `header.title`（`{群名} 周报`）、`config.wide_screen_mode`、消息总数/活跃贡献者 div、`hr`、热门话题 div、`note`；CLI 新增 `--format {card,markdown}`，默认 `card`（按 Issue 要求改为卡片，JSON 可直接推到群里），传 `--format markdown` 仍输出旧版 Markdown，旧接口 `render()` 未改动。4）README 补充用法；新增 `tests/test_fetch.py`（since 解析与过滤）及 `tests/test_render.py` 中的卡片渲染用例。\\n\\n其他模块（在线拉取、统计口径、sample_data）未做任何改动。\\n\\n验证方面，`run_tests` 全量通过：**13 passed**；原来 6 个用例中的 `test_top_contributors_is_most_active_first` 失败，现已通过，并新增 7 个用例。手工验证显示：默认输出为合法 JSON 卡片，标题为 `研发一组 周报`，包含 `活跃贡献者：Alice, Bob, Carol` 和 `- #发布 × 3`；`--format markdown` 输出与旧版一致的 Markdown；`--since 2026-08-13` 返回 6 条（Carol/Dan/Erin），`--since 2026-08-14` 返回 3 条，`--since 7d`（相对当前时间）返回 0 条。\",\n  \"summary_confident\": \"Issue #7 已完成。问题确实出在 `weekly_report/summarize.py` 的 `top_contributors`：原先使用升序 `sorted(..., key=lambda kv: kv[1])` 并取 `[:n]`，因此选出了发言最少的三人（Erin/Dan/Carol），导致发言最多的 Alice 消失。现已改为 `key=lambda kv: (-kv[1], kv[0])`，确保降序输出并在并列时按名字稳定排序，结果为 `Alice, Bob, Carol`。\\n\\n本次改动包括：`summarize.top_contributors` 的 bug 修复；`fetch.py` 与 `cli.py` 中新增 `--since`，其中 `parse_since()` 明确支持 ISO 日期/时间（`2026-08-13`、`2026-08-13T09:00:00`）和相对时间（`7d` / `24h` / `30m`），非法值抛 `ValueError`，`filter_since(messages, since, now=None)` 按 `ts` 过滤并在时间戳混用带/不带时区时统一按 naive 比较，`fetch_messages(chat_id, since=None)` 保持已有签名并在取到消息后应用过滤，CLI 新增 `--since` 并透传；`render.py` 与 `cli.py` 中新增 `render_card(...)`，返回飞书交互式卡片 dict，包含 `header.title`（`{群名} 周报`）、`config.wide_screen_mode`、消息总数/活跃贡献者 div、`hr`、热门话题 div 和 `note`，CLI 新增 `--format {card,markdown}` 且默认 `card`，按 Issue 要求改为可直接推群的 JSON 卡片，`--format markdown` 仍输出旧版 Markdown，旧接口 `render()` 未改动；README 补充用法，并新增 `tests/test_fetch.py` 与 `tests/test_render.py` 中相关用例。其他模块（在线拉取、统计口径、sample_data）未做任何改动。\\n\\n验证结果明确：`run_tests` 全量通过，13 passed；原来 6 个用例中失败的 `test_top_contributors_is_most_active_first` 现已通过，并新增 7 个用例。手工验证确认默认输出为合法 JSON 卡片，标题为 `研发一组 周报`，内容包含 `活跃贡献者：Alice, Bob, Carol` 和 `- #发布 × 3`；`--format markdown` 输出与旧版 Markdown 一致；`--since 2026-08-13` 得到 6 条（Carol/Dan/Erin），`--since 2026-08-14` 得到 3 条，`--since 7d`（相对当前时间）得到 0 条。\"\n}"
+  },
+  "elapsed_seconds": 5.521
+}

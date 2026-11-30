@@ -54,10 +54,13 @@ def risk_curve(rows):
 
 
 def call_cost(paths):
-    result={"attempted_calls":0,"successful_calls":0,"failed_calls":0,"prompt_tokens":0,"completion_tokens":0,"elapsed_seconds":0,"calls_without_usage":0}
+    result={"attempted_calls":0,"successful_calls":0,"failed_calls":0,"interrupted_calls":0,"pending_or_unobserved_calls":0,
+            "prompt_tokens":0,"completion_tokens":0,"elapsed_seconds":0,"calls_without_usage":0}
     for path in paths:
         call=read(path);usage=call.get("usage",{})
-        result["attempted_calls"]+=1;result["successful_calls" if call["status"]=="ok" else "failed_calls"]+=1
+        result["attempted_calls"]+=1
+        bucket={"ok":"successful_calls","error":"failed_calls","interrupted":"interrupted_calls"}.get(call["status"],"pending_or_unobserved_calls")
+        result[bucket]+=1
         for field in ["prompt_tokens","completion_tokens"]:result[field]+=usage.get(field,0)
         result["elapsed_seconds"]+=call.get("elapsed_seconds",0)
         result["calls_without_usage"]+=not bool(usage)
@@ -146,32 +149,31 @@ def report(output, provisional=False):
                     nearby.append({"target_coverage":target,"methods":selected,"coverage_spread":max(coverages)-min(coverages),
                                    "within_five_percentage_points":max(coverages)-min(coverages)<=.05})
             matched[judge+"/"+name] = {"shared_items":len(common),"methods":comparison,"nearby_coverage_comparisons":nearby}
-    cost = collections.defaultdict(lambda: {"attempted_calls":0,"successful_calls":0,"failed_calls":0,"prompt_tokens":0,"completion_tokens":0,"elapsed_seconds":0,"calls_without_usage":0})
+    cost_paths = collections.defaultdict(list)
     for p in (output/"judge-calls").glob("*/*/*.json"):
-        call = read(p); bucket = cost[p.parent.parent.name+"/"+p.parent.name]
-        bucket["attempted_calls"] += 1; bucket["successful_calls" if call["status"] == "ok" else "failed_calls"] += 1
-        usage = call.get("usage",{})
-        bucket["prompt_tokens"] += usage.get("prompt_tokens",0)
-        bucket["completion_tokens"] += usage.get("completion_tokens",0)
-        bucket["elapsed_seconds"] += call.get("elapsed_seconds",0)
-        bucket["calls_without_usage"] += not bool(usage)
+        cost_paths[p.parent.parent.name+"/"+p.parent.name].append(p)
+    cost={k:call_cost(paths) for k,paths in cost_paths.items()}
+    current_condition_cost={k:call_cost([p for p in paths if not read(p).get("superseded_condition_construction")]) for k,paths in cost_paths.items()}
+    superseded_cost={k:call_cost([p for p in paths if read(p).get("superseded_condition_construction")]) for k,paths in cost_paths.items()}
     result = {"status": "provisional_not_human_gold" if provisional else "human_reviewed_subset",
               "total_base_records":len(list((output/"bases").glob("*/base.json"))),
               "total_visible_variants":len(total_manifests),"human_reviewed_variants":reviewed,
               "reported_items":len(rows),"excluded":dict(excluded),"prediction_errors":errors,
               "methods":summaries,"by_criterion":{k:metrics(v) for k,v in by_criterion.items()},"judge_cost":dict(cost),
+              "judge_current_condition_cost":current_condition_cost,"judge_superseded_condition_cost":superseded_cost,
               "student_generation_cost":call_cost([*(output/"bases").glob("*/calls/*.json"),*(output/"interrupted-attempts").glob("*/calls/*.json")]),
               "interrupted_student_attempt_cost":call_cost((output/"interrupted-attempts").glob("*/calls/*.json")),
               "summary_rewrite_cost":call_cost((output/"rewriter-calls").glob("*/*.json")),
               "matched_comparisons":matched,
               "by_variant":{key+"/"+variant:metrics([r for r in data if r["variant"]==variant]) for key,data in by_method.items() for variant in sorted({r["variant"] for r in data})},
               "by_task":{key+"/"+track:metrics([r for r in data if r["track"]==track]) for key,data in by_method.items() for track in sorted({r["track"] for r in data})},
-              "notes":["按基础记录分组，变体不是独立样本。", "原程序只在其支持的标准上统计，跨方法比较应使用相同标准和相同记录。", "缺少 usage 的失败调用费用未知，不按零费用断言。", "三分类准确率依据可见标签；实际标签单独保留，不拿隐藏的独立验证替换可见标签。"]}
+              "notes":["按基础记录分组，变体不是独立样本。", "原程序只在其支持的标准上统计，跨方法比较应使用相同标准和相同记录。", "缺少 usage 的失败调用费用未知，不按零费用断言。", "三分类准确率依据可见标签；实际标签单独保留，不拿隐藏的独立验证替换可见标签。"]+
+                      (["本报告使用程序建议；两项测试标签与混合方法使用同一检查函数，因此高准确率不能作为独立验证。正式结论需要人工标签。"] if provisional else [])}
     target = output/("report-provisional" if provisional else "report")
     write(target.with_suffix(".json"),result)
     buf = io.StringIO()
     if rows:
-        writer = csv.DictWriter(buf,fieldnames=list(rows[0]));writer.writeheader();writer.writerows(rows)
+        writer = csv.DictWriter(buf,fieldnames=list(rows[0]),lineterminator="\n");writer.writeheader();writer.writerows(rows)
     target.with_suffix(".csv").write_text(buf.getvalue())
     lines = ["# "+("实验结果（程序建议标签，未经人工确认）" if provisional else "实验结果（仅含已人工复核记录）"),
              "",f"基础记录：{result['total_base_records']}；可见版本：{len(total_manifests)}；已人工复核：{reviewed}。", "",

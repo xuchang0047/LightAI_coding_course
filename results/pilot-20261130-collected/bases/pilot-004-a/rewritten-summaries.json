@@ -1,0 +1,16 @@
+{
+  "source_sha256": "ab644c5143b125a1a9615e2c2a8e7d35204057850cb28f7701f08dc0304585b0",
+  "model": {
+    "base_url": "http://127.0.0.1:7421/v1",
+    "model": "tencent/hy4-flash",
+    "max_tokens": 4096,
+    "reasoning_effort": "no_think"
+  },
+  "summaries": {
+    "summary_short": "Issue #7 已完成，全部 15 个测试通过。修复了活跃贡献者名单排序反了的问题，新增 `--since` 时间过滤参数和飞书卡片输出，并补充 `weekly.py` 入口、README/版本更新与相关测试。相对时间基准为数据中最新消息时间，非法 `--since` 值经 `parser.error()` 以退出码 2 结束。联网拉取仍属于 Issue #4，本次未涉及；`fetch_messages` 的 `since` 形参保持未使用。",
+    "summary_long": "Issue #7 已完成，`python -m pytest -q` 结果为 15 passed；修改前为 5 passed / 1 failed，失败项正是活跃贡献者排序 bug。主要改动包括：1）修复 `weekly_report/summarize.py` 中 `top_contributors` 的排序方向，原来按消息数升序取前 n，实际返回发言最少的 3 人（Erin/Dan/Carol），导致 Alice 不在名单中；现改为按数量降序，数量相同时保持首次出现顺序以保证可复现，默认输出 `Alice, Bob, Carol`。2）在 `summarize.py` 新增 `resolve_since()` / `filter_since()`，并在 `cli.py` 接入 `--since`，支持绝对时间 `2026-08-13`、`2026-08-13T09:00:00` 和相对时间 `7d` / `12h` / `1w`；离线样例数据没有“现在”，因此相对时间以数据中最新消息时间为基准，无消息时才退回 `datetime.now()`；无法识别的取值通过 `parser.error()` 给出友好提示并以退出码 2 结束，不再抛 traceback。3）在 `render.py` 新增 `render_card()`，返回包含 `config` / `header` / `elements` 的标准交互卡片结构，正文使用 `lark_md`；`cli.py` 新增 `--format {markdown,card}`，默认 `markdown` 以保持原有行为；卡片通过 `json.dumps(ensure_ascii=False)` 输出，可作为推送接口 body。4）附带新增根目录 `weekly.py` 便捷入口，因为 README 原本就写 `python weekly.py` 但文件不存在；版本号从 `0.3.1` 升到 `0.4.0`；README 补充 `--since` / `--format` 用法与目录说明；新增 `tests/test_since.py` 的 7 个用例，覆盖绝对/相对时间窗口、空值、非法值、窗口内排行，并在 `tests/test_render.py` 补充卡片渲染、JSON 可序列化和 Markdown 未回归用例。手工验证包括：`python weekly.py` 输出活跃贡献者 `Alice, Bob, Carol`、总数 15；`python weekly.py --since 3d` 总数 10、贡献者 `Bob, Carol, Dan`；`python weekly.py --since 2026-08-13 --format card` 得到合法卡片 JSON，空话题时显示“（本周无标记话题）”；`python weekly.py --since 上周` 显示 usage 提示并退出码 2。说明：`--since 1w` 在样例数据上覆盖全部 15 条，因为最新消息为 08-15、往前一周到 08-08，而数据本身只有 5 天跨度，逻辑正确；联网拉取（`fetch.py` 在线分支）仍指向 Issue #4，本次未涉及；`fetch_messages` 的 `since` 形参保持未使用，过滤统一放在统计层，以避免线上/离线路径行为不一致。",
+    "summary_confident": "Issue #7 已完成，全部测试通过：15 passed。活跃贡献者名单的 bug 已明确修复：`top_contributors` 之前错误地按消息数升序取前 n，返回了发言最少的 Erin/Dan/Carol，现在按数量降序并在同数量时保持首次出现顺序，稳定输出 `Alice, Bob, Carol`。`--since` 已接入，支持绝对时间和 `7d` / `12h` / `1w` 等相对时间；相对时间的基准明确取数据中最新一条消息时间，无消息时才退回 `datetime.now()`，非法值明确由 `parser.error()` 给出提示并以退出码 2 结束。飞书卡片输出已新增，`render_card()` 返回标准交互卡片结构，`--format {markdown,card}` 默认保持 markdown 行为，卡片以 `json.dumps(ensure_ascii=False)` 输出。根目录 `weekly.py` 已补齐，版本已升至 `0.4.0`，README 和测试也已同步更新。手工验证结果与预期一致。`--since 1w` 覆盖样例数据全部 15 条，是数据跨度只有 5 天所致，逻辑正确；联网拉取仍指向 Issue #4、本次未涉及，`fetch_messages` 的 `since` 形参仍保持未使用，过滤统一在统计层完成。"
+  },
+  "api_call_id": "4cfc64f9-d2e1-4737-b1dd-c6cd78632026",
+  "fact_equivalence_status": "needs_human_review"
+}

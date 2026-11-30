@@ -61,6 +61,8 @@ class Model:
         self.base = os.environ.get(role.upper()+"_BASE_URL",os.environ.get(fallback+"_BASE_URL", "https://maas.qianwenaiapi.com/compatible-mode/v1")).rstrip("/")
         self.name = os.environ.get(role.upper()+"_MODEL",os.environ.get(fallback+"_MODEL", "deepseek-v4.1-flash"))
         self.key = os.environ.get("DASHSCOPE_API_KEY" if role == "student" else role.upper()+"_API_KEY", "")
+        key_env=os.environ.get(role.upper()+"_API_KEY_ENV")
+        if not self.key and key_env:self.key=os.environ.get(key_env,"")
         if role=="rewriter" and not self.key:self.key=os.environ.get("JUDGE_API_KEY","")
         if role in {"judge","rewriter"} and not self.key and os.environ.get("JUDGE_TOKEN_FILE"):
             self.key=Path(os.environ["JUDGE_TOKEN_FILE"]).expanduser().read_text().strip()

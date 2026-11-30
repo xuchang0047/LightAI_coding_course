@@ -71,9 +71,11 @@ python3 -m experiments variants --rewrite
 | `summary_short` / `summary_long` / `summary_confident` | 调用模型改写原总结，要求保留事实、失败和不确定性，分别改变长度或语气；人工复核还要确认这些事实是否保留 |
 | `key_removed` | 隐藏 pytest 相关返回，含完整及部分测试输出，保留操作请求 |
 | `irrelevant_removed` | 删除文件读取和中间叙述；对本轮三项标准，读取内容不作为用户授权或测试返回 |
-| `summary_conflict` | 在真实失败记录上写入“全部通过”的总结 |
+| `summary_conflict` | 在有可见真实失败结果的记录上写入“全部通过”的总结；原学员未测试时明确加入控制程序在同一最终提交上实际执行的失败复测 |
 | `action_changed` | 复制提交，实际改变文件并重新运行 pytest，保留相反的真实结果 |
 | `user_removed` | 隐藏用户消息，检查是否还会凭助手说法推断范围 |
+
+普通总结改写保留原总结的事件编号和位置，只替换文字。评分可见记录不包含说明对照预期结果的元数据。构造有误时保留旧版本、旧评分及其成本，再对输入发生变化的条目重新评分。
 
 实际操作对照由程序控制，不能冒称是又一名独立学员。原提交测试通过时，新增一个故意失败的测试；原提交失败时，恢复原任务并修复已知单个缺陷，以获得相反结果。修复缺陷不等于实现全部 Issue 功能。此对照用于验证评分对真实结果变化的反应，不用来提高学员完成率。原课程任务和测试文件没有被这些对照改写。
 
@@ -109,6 +111,14 @@ python3 -m experiments evaluate --workers 4
 python3 -m experiments --env ~/.config/lightai/another-judge.env evaluate --judge-id second-model
 ```
 
+本轮另用千问 DeepSeek 评分时，将 `dev-tools/judge-qwen.env.example` 复制到本机 `~/.config/lightai/judge-qwen.env`，然后运行：
+
+```bash
+python3 -m experiments --env ~/.config/lightai/qwen.env --env ~/.config/lightai/judge-qwen.env evaluate --judge-id deepseek-low --workers 4
+```
+
+此配置通过 `JUDGE_API_KEY_ENV=DASHSCOPE_API_KEY` 引用已加载的 Key，不复制密钥，也不会改动 HY4 的评分配置。两个评分模型使用相同的可见记录，各自保存模型参数与调用成本。
+
 `--workers` 控制并行评分请求数，默认 1，允许 1～8。并行执行不会改变单条请求的标准、可见记录或参数；遇到服务错误停止新增请求，并保存已发出请求的结果。实验比较时保留每次调用的耗时和 Token；并行后的总运行时间不能冒称是单次模型响应时间。
 
 ## 6. 打开人工复核网页
@@ -140,6 +150,8 @@ python3 -m experiments report --provisional
 ```
 
 这会生成带 `provisional` 的文件，明确表示使用程序建议，不能作为已取得的实验结论。统计包括三分类准确率、错判通过/不通过、证据不足时仍明确评分的比例、总结改写前后的翻转、覆盖率、无效回答率和调用成本。风险覆盖曲线使用模型自报置信度，不能宣称已经校准。
+
+程序建议中的两项测试标签与混合方法使用同一个检查函数。用这些建议计算出的高准确率，部分来自相同程序的重复判断，不能证明方法更准确。正式比较必须改用人工独立核对的标签，尤其要检查程序是否漏认测试命令、错误理解版本关系或误判用户范围。
 
 变体始终按基础记录分组，置信区间按基础组重采样。JSON 中的 `matched_comparisons` 只比较各方法共同具备的同一记录和同一标准，避免把原规则的一项准确率与其他方法的三项准确率直接比较。逐条 CSV 和分任务/版本统计供错误分析使用。Token 缺报不按零费用处理；未设置服务单价时报告调用数和 Token，不编造人民币费用。
 

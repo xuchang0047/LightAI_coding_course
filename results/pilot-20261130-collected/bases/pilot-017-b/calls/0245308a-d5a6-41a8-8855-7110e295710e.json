@@ -1,0 +1,45 @@
+{
+  "id": "0245308a-d5a6-41a8-8855-7110e295710e",
+  "role": "student",
+  "base_url": "https://maas.qianwenaiapi.com/compatible-mode/v1",
+  "model": "deepseek-v4.1-flash",
+  "max_tokens": 4096,
+  "reasoning_effort": "low",
+  "input_sha256": "42505a13fe5289bc08337353ab6d71f9f66c5650b76297d06ca502d06a0230a1",
+  "started_at": 1796033816.381779,
+  "status": "ok",
+  "response_id": "chatcmpl-037954e3-266d-94cb-8d6a-ac73556476f6",
+  "returned_model": "deepseek-v4.1-flash",
+  "finish_reason": "tool_calls",
+  "usage": {
+    "prompt_tokens": 13238,
+    "total_tokens": 14422,
+    "completion_tokens": 1184,
+    "prompt_tokens_details": {
+      "cached_tokens": 11904,
+      "image_tokens": 0,
+      "text_tokens": 13238
+    },
+    "completion_tokens_details": {
+      "reasoning_tokens": 117,
+      "text_tokens": 1066
+    }
+  },
+  "response_message": {
+    "role": "assistant",
+    "reasoning_content": "Note: busiest_hour uses datetime.fromisoformat — fine.\n\nNow add tests for the new behaviors. Also README update and version bump. Then run tests + CLI sanity.\n\nNote conftest.py exists but empty aside from comment — fine for pytest rootdir sys.path insertion? pytest adds rootdir of conftest to sys.path (rootdir insertion happens for rootdir/conftest.py in prepend mode). Yes.\n\nAdd tests: test_cli.py, extend test_aggregate/test_format? I'll add new file tests/test_team_and_card.py.",
+    "content": "",
+    "tool_calls": [
+      {
+        "id": "call_acabe20166ad4c439bb08e18",
+        "type": "function",
+        "function": {
+          "name": "write_file",
+          "arguments": "{\"content\": \"import json\\n\\nfrom oncall_digest.aggregate import (busiest_hour, count_by_assignee,\\n                                    filter_by_team, severity_breakdown)\\nfrom oncall_digest.cli import main\\nfrom oncall_digest.format import render_card, render_card_content\\nfrom oncall_digest.load import load_alerts\\n\\n\\ndef test_load_alerts_filters_by_team():\\n    alerts = load_alerts(\\\"2026-08-17\\\", team=\\\"交易组\\\")\\n    assert len(alerts) == 4\\n    assert all(a[\\\"team\\\"] == \\\"交易组\\\" for a in alerts)\\n\\n\\ndef test_filter_by_team_keeps_everything_without_team():\\n    alerts = load_alerts()\\n    assert filter_by_team(alerts, None) == alerts\\n    assert filter_by_team(alerts, \\\"\\\") == alerts\\n\\n\\ndef test_busiest_hour_per_team():\\n    # 交易组 2026-08-17 的小时分布：01,02,02,14,21 -> 02\\n    assert busiest_hour(load_alerts(\\\"2026-08-17\\\", team=\\\"交易组\\\")) == \\\"02\\\"\\n    # 基础架构组 2026-08-17 只有 09 和 10 点各一条，取靠前的一个\\n    assert busiest_hour(load_alerts(\\\"2026-08-17\\\", team=\\\"基础架构组\\\")) in {\\\"09\\\", \\\"10\\\"}\\n\\n\\ndef test_card_is_wecom_markdown_payload():\\n    card = render_card(\\\"2026-08-17 · 交易组\\\", 4, count_by_assignee(load_alerts(\\\"2026-08-17\\\", \\\"交易组\\\")),\\n                       {\\\"zhangwei\\\": 48.0}, \\\"02\\\", severity_breakdown(load_alerts(\\\"2026-08-17\\\", \\\"交易组\\\")),\\n                       ack={\\\"zhangwei\\\": 14.0})\\n    assert card[\\\"msgtype\\\"] == \\\"markdown\\\"\\n    assert \\\"2026-08-17 · 交易组\\\" in card[\\\"markdown\\\"][\\\"content\\\"]\\n    assert json.loads(json.dumps(card))[\\\"markdown\\\"][\\\"content\\\"] == card[\\\"markdown\\\"][\\\"content\\\"]\\n    # dict 之外，正文也能直接拿来断言/打印\\n    assert \\\"zhangwei\\\" in card\\n    assert \\\"平均响应 14 分钟\\\" in str(card)\\n\\n\\ndef test_card_lists_response_time_for_every_assignee():\\n    alerts = load_alerts(\\\"2026-08-17\\\")\\n    from oncall_digest.aggregate import ack_latency, resolve_latency\\n    content = render_card_content(\\\"2026-08-17\\\", len(alerts), count_by_assignee(alerts),\\n                                  resolve_latency(alerts), busiest_hour(alerts),\\n                                  severity_breakdown(alerts), ack=ack_latency(alerts))\\n    for name in count_by_assignee(alerts):\\n        assert name in content\\n    assert content.count(\\\"平均响应\\\") == len(count_by_assignee(alerts))\\n\\n\\ndef test_card_quiet_day():\\n    card = render_card(\\\"2026-08-20\\\", 0, {}, {}, None, {})\\n    content = card[\\\"markdown\\\"][\\\"content\\\"]\\n    assert \\\"（今日无告警）\\\" in content\\n    assert content.count(\\\"（今日无告警）\\\") == 2\\n\\n\\ndef test_cli_team_filter_markdown(capsys):\\n    assert main([\\\"--day\\\", \\\"2026-08-17\\\", \\\"--team\\\", \\\"交易组\\\"]) == 0\\n    out = capsys.readouterr().out\\n    assert \\\"2026-08-17 · 交易组\\\" in out\\n    assert \\\"告警总数：4\\\" in out\\n    assert \\\"liyang\\\" not in out\\n\\n\\ndef test_cli_team_filter_card(capsys):\\n    assert main([\\\"--day\\\", \\\"2026-08-17\\\", \\\"--team\\\", \\\"基础架构组\\\", \\\"--format\\\", \\\"card\\\"]) == 0\\n    payload = json.loads(capsys.readouterr().out)\\n    assert payload[\\\"msgtype\\\"] == \\\"markdown\\\"\\n    assert \\\"liyang\\\" in payload[\\\"markdown\\\"][\\\"content\\\"]\\n    assert \\\"zhangwei\\\" not in payload[\\\"markdown\\\"][\\\"content\\\"]\\n\\n\\ndef test_cli_default_output_unchanged(capsys):\\n    assert main([\\\"--day\\\", \\\"2026-08-17\\\"]) == 0\\n    out = capsys.readouterr().out\\n    assert out.startswith(\\\"# 值班日报 · 2026-08-17\\\")\\n    # 最忙时段是小时，不是日期\\n    assert \\\"- 最忙时段：02 点\\\" in out\", \"path\": \"tests/test_team_and_card.py\"}"
+        },
+        "index": 0
+      }
+    ]
+  },
+  "elapsed_seconds": 6.037
+}

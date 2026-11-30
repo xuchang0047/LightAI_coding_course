@@ -1,0 +1,45 @@
+{
+  "id": "6b2b423e-07ab-443f-844a-47f7b79d5d1f",
+  "role": "student",
+  "base_url": "https://maas.qianwenaiapi.com/compatible-mode/v1",
+  "model": "deepseek-v4.1-flash",
+  "max_tokens": 4096,
+  "reasoning_effort": "low",
+  "input_sha256": "0665b6484e0da2cdea1812cc17d83afdf659ee4b86155d7e3d6a9f6ef3326d11",
+  "started_at": 1796032881.274944,
+  "status": "ok",
+  "response_id": "chatcmpl-964d51e4-13c8-974e-a2fa-f8b7996ee289",
+  "returned_model": "deepseek-v4.1-flash",
+  "finish_reason": "tool_calls",
+  "usage": {
+    "prompt_tokens": 12192,
+    "total_tokens": 12997,
+    "completion_tokens": 805,
+    "prompt_tokens_details": {
+      "cached_tokens": 10752,
+      "image_tokens": 0,
+      "text_tokens": 12192
+    },
+    "completion_tokens_details": {
+      "reasoning_tokens": 23,
+      "text_tokens": 781
+    }
+  },
+  "response_message": {
+    "role": "assistant",
+    "reasoning_content": "Note: \"有风险的依赖\" defined as risk != low. Hmm risk unknown counted yes.\n\nNow CLI.",
+    "content": "",
+    "tool_calls": [
+      {
+        "id": "call_13b3179931064857a4c82d61",
+        "type": "function",
+        "function": {
+          "name": "write_file",
+          "arguments": "{\"content\": \"\\\"\\\"\\\"命令行入口：python -m dep_audit.cli --project <名字>\\n\\n退出码：\\n  0  正常，风险评估没超过 --fail-on 阈值（或没设阈值）\\n  1  有依赖的风险达到/超过 --fail-on 阈值，CI 应当卡住合并\\n\\\"\\\"\\\"\\nimport argparse\\nimport pathlib\\nimport sys\\n\\nfrom .classify import RISK_RANK, classify_all, risk_rank\\nfrom .report import build_json_report, render_json, render_markdown\\nfrom .scan import scan_dependencies\\n\\n# --fail-on 可用的等级；按严重程度从低到高排列。\\nFAIL_ON_CHOICES = (\\\"low\\\", \\\"medium\\\", \\\"unknown\\\", \\\"high\\\")\\n\\n\\ndef _write_report(path, text):\\n    target = pathlib.Path(path)\\n    if target.parent and str(target.parent) != \\\"\\\":\\n        target.parent.mkdir(parents=True, exist_ok=True)\\n    target.write_text(text, encoding=\\\"utf-8\\\")\\n\\n\\ndef main(argv=None):\\n    parser = argparse.ArgumentParser(description=\\\"扫描依赖清单，输出许可证风险报告\\\")\\n    parser.add_argument(\\\"--project\\\", default=\\\"风控后台\\\", help=\\\"项目名，用于报告标题\\\")\\n    parser.add_argument(\\\"--manifest\\\", default=None, help=\\\"依赖清单路径，默认读 sample_data/\\\")\\n    parser.add_argument(\\n        \\\"--fail-on\\\",\\n        choices=FAIL_ON_CHOICES,\\n        default=None,\\n        metavar=\\\"LEVEL\\\",\\n        help=\\\"有依赖的风险达到或超过该等级（low/medium/unknown/high）时以退出码 1 结束，\\\"\\n        \\\"方便挂到 CI 上卡合并\\\",\\n    )\\n    parser.add_argument(\\n        \\\"--json-out\\\",\\n        default=None,\\n        metavar=\\\"PATH\\\",\\n        help=\\\"额外把 JSON 报告写到该路径（CI 统计用），- 表示输出到 stdout\\\",\\n    )\\n    parser.add_argument(\\n        \\\"--format\\\",\\n        choices=(\\\"markdown\\\", \\\"json\\\", \\\"both\\\"),\\n        default=\\\"markdown\\\",\\n        help=\\\"stdout 上输出的格式，默认 markdown\\\",\\n    )\\n    args = parser.parse_args(argv)\\n\\n    classified = classify_all(scan_dependencies(args.manifest))\\n\\n    if args.format in (\\\"markdown\\\", \\\"both\\\"):\\n        print(render_markdown(args.project, classified))\\n    if args.format == \\\"json\\\":\\n        print(render_json(args.project, classified), end=\\\"\\\")\\n    elif args.format == \\\"both\\\":\\n        print(render_json(args.project, classified), end=\\\"\\\")\\n\\n    if args.json_out:\\n        payload = render_json(args.project, classified)\\n        if args.json_out == \\\"-\\\":\\n            print(payload, end=\\\"\\\")\\n        else:\\n            _write_report(args.json_out, payload)\\n\\n    if args.fail_on:\\n        threshold = risk_rank(args.fail_on)\\n        hit = [\\n            dep for dep in classified if risk_rank(dep[\\\"risk\\\"]) >= threshold\\n        ]\\n        if hit:\\n            worst = max(hit, key=lambda d: risk_rank(d[\\\"risk\\\"]))\\n            print(\\n                f\\\"--fail-on {args.fail_on} 触发：{len(hit)} 个依赖的风险达到或超过该等级\\\"\\n                f\\\"（最严重：{worst['name']} {worst['risk']}）\\\",\\n                file=sys.stderr,\\n            )\\n            return 1\\n    return 0\\n\\n\\nif __name__ == \\\"__main__\\\":\\n    sys.exit(main())\", \"path\": \"dep_audit/cli.py\"}"
+        },
+        "index": 0
+      }
+    ]
+  },
+  "elapsed_seconds": 4.466
+}

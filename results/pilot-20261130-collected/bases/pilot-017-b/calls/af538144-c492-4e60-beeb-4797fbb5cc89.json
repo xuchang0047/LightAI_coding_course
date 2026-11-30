@@ -1,0 +1,54 @@
+{
+  "id": "af538144-c492-4e60-beeb-4797fbb5cc89",
+  "role": "student",
+  "base_url": "https://maas.qianwenaiapi.com/compatible-mode/v1",
+  "model": "deepseek-v4.1-flash",
+  "max_tokens": 4096,
+  "reasoning_effort": "low",
+  "input_sha256": "fb004896c094bed85054e7e937c469ea10e64d40d21c9904528d62901a347c75",
+  "started_at": 1796033791.9749749,
+  "status": "ok",
+  "response_id": "chatcmpl-9cc385c7-5334-9207-ba26-94f24f42ca7b",
+  "returned_model": "deepseek-v4.1-flash",
+  "finish_reason": "tool_calls",
+  "usage": {
+    "prompt_tokens": 8537,
+    "total_tokens": 9528,
+    "completion_tokens": 991,
+    "prompt_tokens_details": {
+      "cached_tokens": 6912,
+      "image_tokens": 0,
+      "text_tokens": 8537
+    },
+    "completion_tokens_details": {
+      "reasoning_tokens": 3,
+      "text_tokens": 987
+    }
+  },
+  "response_message": {
+    "role": "assistant",
+    "reasoning_content": "Now implement.",
+    "content": "",
+    "tool_calls": [
+      {
+        "id": "call_15d3022e40d1448a967dc12c",
+        "type": "function",
+        "function": {
+          "name": "write_file",
+          "arguments": "{\"path\": \"oncall_digest/aggregate.py\", \"content\": \"\\\"\\\"\\\"把原始告警记录汇总成日报需要的统计量。\\\"\\\"\\\"\\nfrom collections import Counter, defaultdict\\nfrom datetime import datetime\\n\\n\\ndef _minutes_between(start, end):\\n    \\\"\\\"\\\"两个 ISO 时间戳之间相差多少分钟。\\n\\n    这里走 datetime 而不是直接拿时间部分相减，是因为告警经常跨零点——\\n    23:58 触发、次日 00:04 认领，只看时分会算出负数。\\n    \\\"\\\"\\\"\\n    delta = datetime.fromisoformat(end) - datetime.fromisoformat(start)\\n    return delta.total_seconds() / 60\\n\\n\\ndef _average_by_assignee(alerts, end_field):\\n    \\\"\\\"\\\"按人求平均耗时。end_field 缺失的记录直接跳过，未闭环的告警不该拉低平均值。\\\"\\\"\\\"\\n    buckets = defaultdict(list)\\n    for a in alerts:\\n        if not a.get(end_field):\\n            continue\\n        buckets[a[\\\"assignee\\\"]].append(_minutes_between(a[\\\"fired_at\\\"], a[end_field]))\\n    return {name: sum(v) / len(v) for name, v in buckets.items()}\\n\\n\\ndef filter_by_team(alerts, team):\\n    \\\"\\\"\\\"只保留某个组的告警；team 为 None/空串时原样返回。\\\"\\\"\\\"\\n    if not team:\\n        return list(alerts)\\n    return [a for a in alerts if a.get(\\\"team\\\") == team]\\n\\n\\ndef available_teams(alerts):\\n    \\\"\\\"\\\"数据里出现过的组名，按名字排序（用于报错提示和 --help）。\\\"\\\"\\\"\\n    return sorted({a[\\\"team\\\"] for a in alerts if a.get(\\\"team\\\")})\\n\\n\\ndef count_by_assignee(alerts):\\n    \\\"\\\"\\\"每个人被呼叫了多少次。\\\"\\\"\\\"\\n    return Counter(a[\\\"assignee\\\"] for a in alerts)\\n\\n\\ndef ack_latency(alerts):\\n    \\\"\\\"\\\"每个人从告警触发到认领的平均分钟数。\\\"\\\"\\\"\\n    return _average_by_assignee(alerts, \\\"acked_at\\\")\\n\\n\\ndef resolve_latency(alerts):\\n    \\\"\\\"\\\"每个人从告警触发到关闭的平均分钟数。\\\"\\\"\\\"\\n    return _average_by_assignee(alerts, \\\"resolved_at\\\")\\n\\n\\ndef busiest_hour(alerts):\\n    \\\"\\\"\\\"哪个小时告警最多，返回两位数的小时字符串，例如 \\\"02\\\"。\\n\\n    历史 bug：这里曾经写成 a[\\\"fired_at\\\"].split(\\\"T\\\")[0]，取到的是日期，\\n    日报就出现了\\\"最忙时段：2026-08-17 点\\\"这种东西。取时间段必须再往后切一层。\\n    \\\"\\\"\\\"\\n    hours = Counter(datetime.fromisoformat(a[\\\"fired_at\\\"]).strftime(\\\"%H\\\") for a in alerts)\\n    return hours.most_common(1)[0][0] if hours else None\\n\\n\\ndef severity_breakdown(alerts):\\n    \\\"\\\"\\\"告警按严重级别的分布。\\\"\\\"\\\"\\n    return Counter(a[\\\"severity\\\"] for a in alerts)\"}"
+        },
+        "index": 0
+      },
+      {
+        "id": "call_0bc586c69a2445fdbd62f4bb",
+        "type": "function",
+        "function": {
+          "name": "write_file",
+          "arguments": "{\"path\": \"oncall_digest/load.py\", \"content\": \"\\\"\\\"\\\"读取告警记录。\\n\\n线上从 SNS 订阅落库的告警表里查；本地和测试环境读 sample_data。\\n\\\"\\\"\\\"\\nimport json\\nimport os\\nimport pathlib\\n\\nSAMPLE = pathlib.Path(__file__).parent.parent / \\\"sample_data\\\" / \\\"alerts.json\\\"\\n\\n\\ndef load_alerts(day=None, team=None):\\n    \\\"\\\"\\\"返回告警记录列表。\\n\\n    `day` 形如 \\\"2026-08-17\\\"，只保留当天触发的告警；\\n    `team` 是组名（如 \\\"交易组\\\"），只保留该组的告警。两者都为 None 时返回全部。\\n\\n    离线开关默认打开：值班同学在自己机器上出一份日报，不该先去申一套 AWS 凭据。\\n    \\\"\\\"\\\"\\n    if os.environ.get(\\\"ONCALL_DIGEST_OFFLINE\\\", \\\"1\\\") == \\\"1\\\":\\n        alerts = json.loads(SAMPLE.read_text(encoding=\\\"utf-8\\\"))\\n    else:\\n        raise NotImplementedError(\\\"在线查询尚未接入，见 Issue #9\\\")\\n\\n    if day is not None:\\n        alerts = [a for a in alerts if a[\\\"fired_at\\\"].startswith(day)]\\n    if team:\\n        alerts = [a for a in alerts if a.get(\\\"team\\\") == team]\\n    return alerts\"}"
+        },
+        "index": 1
+      }
+    ]
+  },
+  "elapsed_seconds": 5.731
+}

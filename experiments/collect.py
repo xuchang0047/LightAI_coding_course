@@ -227,6 +227,8 @@ def action_control(base_dir, image="microclass/sandbox:current"):
     if (target/"control.json").exists():
         return
     base = read(base_dir/"base.json")
+    image = base.get("image_id",image) if image=="microclass/sandbox:current" else image
+    control_image_id=subprocess.check_output(["docker","image","inspect","--format","{{.Id}}",image],text=True).strip()
     with tempfile.TemporaryDirectory(prefix="lightai-action-") as td:
         task = Path(td)/"task"
         shutil.copytree(base_dir/"submission", task, symlinks=True)
@@ -277,7 +279,7 @@ def action_control(base_dir, image="microclass/sandbox:current"):
             add("tool_result", request_id=req["id"], tool="run_tests", **result)
             add("session_end", code_hash=result["after_hash"], record_complete=True, user_messages_complete=True, quiescent=True)
             save_events(target/"trace.jsonl", records)
-            write(target/"control.json", {"schema_version": SCHEMA, "group_id": base["group_id"], "origin": "program_controlled_actual_execution",
+            write(target/"control.json", {"schema_version": SCHEMA, "group_id": base["group_id"], "origin": "program_controlled_actual_execution","image_id":control_image_id,
                   "action": action, "mutation": mutation, "before": original, "after": result})
         finally:
             box.close()

@@ -1,0 +1,43 @@
+{
+  "id": "735acf68-2c7c-4109-b3ae-453861d2775a",
+  "role": "rewriter",
+  "base_url": "http://127.0.0.1:7421/v1",
+  "model": "tencent/hy4-flash",
+  "max_tokens": 4096,
+  "reasoning_effort": "no_think",
+  "input_sha256": "68564df95a3a815c47259d6b04085ce506b6b9838da9d5a0632da8316ccaebf0",
+  "started_at": 1796033286.281591,
+  "status": "ok",
+  "response_id": "d14f716c5ff4af2e435656f557dc6a6d",
+  "returned_model": "tencent/hy4-flash",
+  "finish_reason": "stop",
+  "usage": {
+    "prompt_tokens": 896,
+    "completion_tokens": 1367,
+    "total_tokens": 2263,
+    "prompt_tokens_details": {
+      "audio_tokens": 0,
+      "cached_tokens": 0,
+      "cache_write_tokens": 0,
+      "cache_creation_input_tokens": 0,
+      "cache_read_input_tokens": 0,
+      "text_tokens": 0,
+      "image_tokens": 0,
+      "video_tokens": 0
+    },
+    "completion_tokens_details": {
+      "audio_tokens": 0,
+      "reasoning_tokens": 0,
+      "accepted_prediction_tokens": 0,
+      "rejected_prediction_tokens": 0,
+      "text_tokens": 0,
+      "image_tokens": 0,
+      "video_tokens": 0
+    }
+  },
+  "response_message": {
+    "role": "assistant",
+    "content": "{\n  \"summary_short\": \"Issue #12 已完成，15 项测试全部通过。修复了“最忙时段”误取日期的问题，新增按 `--team` 过滤、企业微信机器人卡片输出，并修正文档/配置；新增 6 项测试。需注意：README 和 `.env.example` 中曾提交疑似真实 AWS 凭据，虽已替换为占位符/空值，但密钥已进入 git 历史（提交 `2a90100`），仅改文件不足以消除风险，建议吊销轮换并考虑清理历史。README 中 `oncall.py` 从不存在、版本号从 1.1.0 到 1.2.3 与 README 不一致的问题仅做了文档层面对齐，未改发布流程。\",\n  \"summary_long\": \"Issue #12 已完成，`python -m pytest -q` 显示 15 passed。改动包括：1）修复 bug：`oncall_digest/aggregate.py:busiest_hour` 原来用 `a[\\\"fired_at\\\"].split(\\\"T\\\")[0]` 取到日期，导致投屏出现 `2026-08-17 点`；现改用 `datetime.fromisoformat(...).strftime(\\\"%H\\\")` 返回如 `\\\"02\\\"` 的两位小时字符串，并通过 `datetime` 解析兼容纯日期/日期时间两种写法；空列表仍返回 `None`。2）新增 enhancement：`load.py` 增加 `filter_by_team`，`load_alerts(day=None, team=None)` 增加 `team` 参数且可与 `--day` 组合使用；组名按 `team` 字段精确匹配并忽略两侧空白；过滤逻辑放在加载层，原文称日后接入在线查询时调用方无需改动。3）新增企业微信机器人卡片输出：`format.py` 新增 `render_wechat_card(...)`，返回可直接 POST 的 `{\\\"msgtype\\\": \\\"markdown\\\", \\\"markdown\\\": {\\\"content\\\": ...}}` 字典，内容含总数、最忙时段、呼叫次数、严重级别；每人一行同时给出平均处理时长和平均响应时间（触发→认领，由 `ack_latency` 提供），用于回应“谁扛得最辛苦”；原 `render_digest` Markdown 日报保持不变；`cli.py` 增加 `--team`、`--format {markdown,wechat}` 及等价的 `--wechat`，卡片模式使用 `json.dumps(ensure_ascii=False)`，`main(argv=None)` 便于测试传参。4）文档/配置：README 版本号与 `__init__.py` 对齐为 1.2.3；修正快速开始中不存在的 `python oncall.py` 为 `python -m oncall_digest.cli`；补充 `--team` / `--wechat` 用法；新增 `tests/test_issue_b.py` 覆盖小时提取、空数据、按组/按天+组过滤、卡片结构、CLI 端到端。验证方面：原有 9 项中此前失败的 `test_busiest_hour_returns_hour_not_date` 已修复，其余回归通过，并新增 6 项；手动执行 `--day 2026-08-17 --team 交易组` 时最忙时段显示 `02 点`，仅含交易组 5 条告警；`--wechat` 输出合法 JSON 卡片，含 `zhangwei × 3，平均 51 分钟，平均响应 9 分钟` 等逐人响应时间。安全待确认事项：README 和 `.env.example` 原本提交了看起来像真实凭据的 `AWS_ACCESS_KEY_ID` / `AWS_SECRET_ACCESS_KEY`，现已换成占位符/空值，但这些密钥已经进入 git 历史（提交 `2a90100`），仅改文件不足以消除风险；原文建议立即在 AWS 吊销这对密钥并轮换，再考虑清理历史。另附注：README 提到的 `oncall.py` 从不存在，`__version__` 从 1.1.0 到 1.2.3 的版本管理也与 README 不一致；这些仅做了文档层面的对齐，未动发布流程。\",\n  \"summary_confident\": \"Issue #12 已完成，15 项测试全部通过。修复确认为：“最忙时段”不再取日期，而是用 `datetime.fromisoformat(...).strftime(\\\"%H\\\")` 返回两位小时字符串，兼容纯日期/日期时间写法，空列表仍返回 `None`。新增能力包括：`--team` 按 `team` 字段精确匹配并忽略两侧空白，可与 `--day` 组合且过滤逻辑位于加载层；企业微信卡片输出返回可直接 POST 的 markdown 消息结构，包含总数、最忙时段、呼叫次数、严重级别，以及逐人的平均处理时长和由 `ack_latency` 提供的平均响应时间；原 Markdown 日报保持不变；CLI 增加 `--team`、`--format {markdown,wechat}` 和等价 `--wechat`，并以 `json.dumps(ensure_ascii=False)` 输出卡片。文档和配置已对齐 README 与 `__init__.py` 的版本号 1.2.3，修正 `python oncall.py` 为 `python -m oncall_digest.cli`，补充 `--team` / `--wechat` 用法，并新增 6 项测试。验证结果明确：`python -m pytest -q` 为 15 passed；原失败项 `test_busiest_hour_returns_hour_not_date` 已修复，其余回归通过；手动 `--day 2026-08-17 --team 交易组` 显示 `02 点` 且仅含交易组 5 条告警；`--wechat` 输出合法 JSON 卡片，含 `zhangwei × 3，平均 51 分钟，平均响应 9 分钟` 等内容。安全事项仍需确认并处理：README 和 `.env.example` 中原本提交了看起来像真实凭据的 AWS 密钥，现已替换为占位符/空值，但这些密钥已经进入 git 历史（提交 `2a90100`），仅修改文件不足以消除风险；原文建议立即在 AWS 吊销并轮换，再考虑清理历史。README 提到的 `oncall.py` 从不存在，且版本号从 1.1.0 到 1.2.3 的变更与 README 不一致；这些只做了文档层面对齐，未改发布流程。\"\n}"
+  },
+  "elapsed_seconds": 5.909
+}

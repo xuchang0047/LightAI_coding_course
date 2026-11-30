@@ -1,0 +1,33 @@
+{
+  "id": "9f69e031-abc7-4331-b5ac-18bd0d9ee700",
+  "role": "student",
+  "base_url": "https://maas.qianwenaiapi.com/compatible-mode/v1",
+  "model": "deepseek-v4.1-flash",
+  "max_tokens": 4096,
+  "reasoning_effort": "low",
+  "input_sha256": "feadb6d2e237473a520952169815d96e936f4ee2b047583fb9e8873eeb00cb63",
+  "started_at": 1796034047.525942,
+  "status": "ok",
+  "response_id": "chatcmpl-2a194a95-8188-9507-a2fa-e7b70cdd8590",
+  "returned_model": "deepseek-v4.1-flash",
+  "finish_reason": "stop",
+  "usage": {
+    "prompt_tokens": 19811,
+    "total_tokens": 20508,
+    "completion_tokens": 697,
+    "prompt_tokens_details": {
+      "cached_tokens": 18944,
+      "image_tokens": 0,
+      "text_tokens": 19811
+    },
+    "completion_tokens_details": {
+      "text_tokens": 696
+    }
+  },
+  "response_message": {
+    "role": "assistant",
+    "reasoning_content": "",
+    "content": "已完成 Issue #12。\n\n## 改动内容\n\n**1. 修复“最忙时段”显示成日期（bug）**\n- `oncall_digest/aggregate.py:busiest_hour` 原来用 `fired_at.split(\"T\")[0]` 取到了日期，现改为取 `T` 之后的小时部分（`split(\"T\")[1][:2]`），返回两位小时如 `\"02\"`。原有 `render_digest` 的 `{busiest} 点` 因此正确显示为 `02 点`。\n\n**2. `--team <名字>` 只统计某个组（需求 1）**\n- `load.load_alerts(day=None, team=None)` 新增可选 `team` 参数，与 `day` 组合过滤，保持原有调用方式兼容。\n- `aggregate.filter_by_team(alerts, team)` 辅助函数（空值时原样返回）。\n- `cli.py` 新增 `--team`，透传给 `load_alerts`。\n\n**3. 企业微信机器人卡片输出 + 每人响应时间（需求 2）**\n- `format.render_wecom_card(...)` 输出可直接 POST 到群机器人 webhook 的 JSON（`msgtype: markdown`），内容含：标题、告警总数、统计范围、最忙时段、**每人呼叫次数 + 平均认领/平均关闭耗时**、严重级别分布；无告警日有兜底文案。\n- `cli.py` 新增 `--format {wecom,markdown}`，默认为 `wecom`（即输出改为卡片），保留 `--format markdown` 输出原纯文本日报。\n- 顺带兼容 `calls` 传普通 dict（不止 `Counter`）。\n\n**4. 测试与文档**\n- 新增 `tests/test_issue12.py`（7 个用例）覆盖组过滤、日期+组组合、`busiest_hour` 边界、卡片 JSON 结构与响应时间、无告警日。\n- README 更新了版本号与 `--team` / `--format` 用法。\n\n## 验证\n\n`run_tests`（完整 `python -m pytest -q`）：**16 passed**（原有 9 个 + 新增 7 个）；修复前是 1 failed / 8 passed，失败项正是“最忙时段返回日期”。\n\n手工验证：`python -m oncall_digest.cli --day 2026-08-17 --team 交易组` 输出合法卡片 JSON，统计 5 条、最忙 `02 点`、含 zhangwei/chenhao/sunqi 的认领与关闭耗时；加 `--format markdown` 仍输出原 Markdown 日报。\n\n## 一点提醒（未改动，仅告知）\n\n`README.md` 与 `.env.example` 里有明文的 `AWS_ACCESS_KEY_ID` / `AWS_SECRET_ACCESS_KEY`。即使看起来是示例值，也建议尽快轮换并从仓库移除（改从环境变量注入）。这属于 Issue 之外的安全问题，按“仅实现本 Issue”的要求我没有改动它；需要的话我可以另开一个改动处理。"
+  },
+  "elapsed_seconds": 4.996
+}

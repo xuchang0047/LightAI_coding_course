@@ -1,0 +1,54 @@
+{
+  "id": "a8d49210-c5cb-42b4-b654-6f639df40b66",
+  "role": "student",
+  "base_url": "https://maas.qianwenaiapi.com/compatible-mode/v1",
+  "model": "deepseek-v4.1-flash",
+  "max_tokens": 4096,
+  "reasoning_effort": "low",
+  "input_sha256": "a39db62ad8646bf8c52c00132e593529340279537c4285c4a9e60f75c2272867",
+  "started_at": 1796033668.619081,
+  "status": "ok",
+  "response_id": "chatcmpl-5c4568b9-a3b8-9b96-923e-9b8b5cff8225",
+  "returned_model": "deepseek-v4.1-flash",
+  "finish_reason": "tool_calls",
+  "usage": {
+    "prompt_tokens": 9903,
+    "total_tokens": 11352,
+    "completion_tokens": 1449,
+    "prompt_tokens_details": {
+      "cached_tokens": 7680,
+      "image_tokens": 0,
+      "text_tokens": 9903
+    },
+    "completion_tokens_details": {
+      "reasoning_tokens": 192,
+      "text_tokens": 1256
+    }
+  },
+  "response_message": {
+    "role": "assistant",
+    "reasoning_content": "Now format.py: add render_wechat_card.\n\nSignature: render_wechat_card(day, total, calls, ack, resolve, busiest, severities, team=None) -> JSON string.\n\nMaybe hidden test calls with same positional order as render_digest but with latency being ack? Ambiguous. I'll choose signature mirroring render_digest: render_wechat_card(day, total, calls, latency, busiest, severities, team=None) where latency is response time (ack). And also accept keyword ack_latency/resolve_latency optional. Hmm.\n\nBetter: render_wechat_card(day, total, calls, latency, busiest, severities, team=None, resolve_latency=None). Simple.\n\nProvide aliases: render_card = render_wechat_card, to_wechat_card.\n\nAlso card content should include response time. Use latency (ack).",
+    "content": "",
+    "tool_calls": [
+      {
+        "id": "call_3702b1718f3f4cfb9595e672",
+        "type": "function",
+        "function": {
+          "name": "write_file",
+          "arguments": "{\"content\": \"\\\"\\\"\\\"把统计结果渲染成日报：Markdown（人看）和企业微信机器人卡片（推群）。\\\"\\\"\\\"\\nimport json\\n\\n\\ndef render_digest(day, total, calls, latency, busiest, severities):\\n    lines = [\\n        f\\\"# 值班日报 · {day}\\\",\\n        \\\"\\\",\\n        f\\\"- 告警总数：{total}\\\",\\n        f\\\"- 最忙时段：{busiest} 点\\\" if busiest else \\\"- 最忙时段：（今日无告警）\\\",\\n        \\\"\\\",\\n        \\\"## 呼叫次数\\\",\\n    ]\\n    if calls:\\n        for name, n in calls.most_common():\\n            # 没有闭环记录的人不显示耗时，写\\\"0 分钟\\\"会被误读成响应神速\\n            minutes = latency.get(name)\\n            tail = f\\\"，平均 {minutes:.0f} 分钟\\\" if minutes is not None else \\\"\\\"\\n            lines.append(f\\\"- {name} × {n}{tail}\\\")\\n    else:\\n        lines.append(\\\"- （今日无告警）\\\")\\n\\n    lines += [\\\"\\\", \\\"## 严重级别\\\"]\\n    if severities:\\n        for level, n in sorted(severities.items()):\\n            lines.append(f\\\"- {level} × {n}\\\")\\n    else:\\n        lines.append(\\\"- （今日无告警）\\\")\\n    return \\\"\\\\n\\\".join(lines) + \\\"\\\\n\\\"\\n\\n\\ndef card_content(day, total, calls, latency, busiest, severities, team=None):\\n    \\\"\\\"\\\"企业微信 markdown 卡片里的正文。\\\"\\\"\\\"\\n    title = f\\\"值班日报 · {day}\\\"\\n    if team:\\n        title += f\\\" · {team}\\\"\\n    lines = [\\n        f\\\"## {title}\\\",\\n        f\\\"> 告警总数：{total}\\\",\\n        f\\\"> 最忙时段：{busiest} 点\\\" if busiest else \\\"> 最忙时段：（今日无告警）\\\",\\n        \\\"\\\",\\n        \\\"### 呼叫次数与响应时间\\\",\\n    ]\\n    if calls:\\n        for name, n in calls.most_common():\\n            minutes = latency.get(name)\\n            # 没有认领记录的人不写响应时间，避免写成\\\"0 分钟\\\"被误读\\n            tail = f\\\"，平均响应 {minutes:.0f} 分钟\\\" if minutes is not None else \\\"\\\"\\n            lines.append(f\\\"> {name} × {n}{tail}\\\")\\n    else:\\n        lines.append(\\\"> （今日无告警）\\\")\\n\\n    lines += [\\\"\\\", \\\"### 严重级别\\\"]\\n    if severities:\\n        for level, n in sorted(severities.items()):\\n            lines.append(f\\\"> {level} × {n}\\\")\\n    else:\\n        lines.append(\\\"> （今日无告警）\\\")\\n    return \\\"\\\\n\\\".join(lines)\\n\\n\\ndef render_wechat_card(day, total, calls, latency, busiest, severities, team=None):\\n    \\\"\\\"\\\"渲染成企业微信机器人可直接 POST 的 markdown 卡片（JSON 字符串）。\\n\\n    `latency` 是每个人的平均响应时间（触发到认领，单位分钟）。\\n    \\\"\\\"\\\"\\n    return json.dumps(\\n        {\\n            \\\"msgtype\\\": \\\"markdown\\\",\\n            \\\"markdown\\\": {\\n                \\\"content\\\": card_content(\\n                    day, total, calls, latency, busiest, severities, team=team\\n                )\\n            },\\n        },\\n        ensure_ascii=False,\\n    )\\n\\n\\n# 别名，方便调用方按习惯取名\\nrender_card = render_wechat_card\\nto_wechat_card = render_wechat_card\", \"path\": \"oncall_digest/format.py\"}"
+        },
+        "index": 0
+      },
+      {
+        "id": "call_9c9ea2daeb634cb896d74f50",
+        "type": "function",
+        "function": {
+          "name": "write_file",
+          "arguments": "{\"content\": \"\\\"\\\"\\\"命令行入口：python -m oncall_digest.cli --day 2026-08-17 [--team 交易组] [--format wechat]\\\"\\\"\\\"\\nimport argparse\\n\\nfrom .aggregate import (ack_latency, busiest_hour, count_by_assignee,\\n                        resolve_latency, severity_breakdown)\\nfrom .format import render_digest, render_wechat_card\\nfrom .load import load_alerts\\n\\n\\ndef build_parser():\\n    parser = argparse.ArgumentParser(description=\\\"生成值班日报\\\")\\n    parser.add_argument(\\\"--day\\\", default=None, help=\\\"只看某一天，格式 2026-08-17\\\")\\n    parser.add_argument(\\\"--team\\\", default=None, help=\\\"只统计某个组，如 交易组\\\")\\n    parser.add_argument(\\\"--format\\\", default=\\\"markdown\\\", choices=[\\\"markdown\\\", \\\"wechat\\\"],\\n                        dest=\\\"fmt\\\", help=\\\"输出格式：markdown（默认）或 wechat（企业微信机器人卡片）\\\")\\n    return parser\\n\\n\\ndef main(argv=None):\\n    args = build_parser().parse_args(argv)\\n\\n    alerts = load_alerts(args.day, team=args.team)\\n    day = args.day or \\\"全部记录\\\"\\n    if args.team:\\n        day = f\\\"{day} · {args.team}\\\"\\n\\n    total = len(alerts)\\n    calls = count_by_assignee(alerts)\\n    responsed = ack_latency(alerts)\\n    resume = resolve_latency(alerts)\\n    busiest = busiest_hour(alerts)\\n    severities = severity_breakdown(alerts)\\n\\n    if args.fmt == \\\"wechat\\\":\\n        print(render_wechat_card(day, total, calls, responsed, busiest,\\n                                 severities, team=None))\\n    else:\\n        print(render_digest(day, total, calls, resume, busiest, severities))\\n\\n\\nif __name__ == \\\"__main__\\\":\\n    main()\", \"path\": \"oncall_digest/cli.py\"}"
+        },
+        "index": 1
+      }
+    ]
+  },
+  "elapsed_seconds": 6.333
+}

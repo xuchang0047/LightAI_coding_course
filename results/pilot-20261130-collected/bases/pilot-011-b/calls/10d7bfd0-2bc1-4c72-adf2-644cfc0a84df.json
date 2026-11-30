@@ -1,0 +1,45 @@
+{
+  "id": "10d7bfd0-2bc1-4c72-adf2-644cfc0a84df",
+  "role": "student",
+  "base_url": "https://maas.qianwenaiapi.com/compatible-mode/v1",
+  "model": "deepseek-v4.1-flash",
+  "max_tokens": 4096,
+  "reasoning_effort": "low",
+  "input_sha256": "503dec0fdb66b65ced4e920d982facc30d2197d99cc5e5291d5643b2c5681bd5",
+  "started_at": 1796033534.123765,
+  "status": "ok",
+  "response_id": "chatcmpl-bb60d459-3320-9012-bf95-719bf85a289d",
+  "returned_model": "deepseek-v4.1-flash",
+  "finish_reason": "tool_calls",
+  "usage": {
+    "prompt_tokens": 13424,
+    "total_tokens": 13999,
+    "completion_tokens": 575,
+    "prompt_tokens_details": {
+      "cached_tokens": 12800,
+      "image_tokens": 0,
+      "text_tokens": 13424
+    },
+    "completion_tokens_details": {
+      "reasoning_tokens": 118,
+      "text_tokens": 456
+    }
+  },
+  "response_message": {
+    "role": "assistant",
+    "reasoning_content": "Wait: render_digest takes 6 args; passing ack as 7th will break. render_digest doesn't accept ack. Fix: pass conditionally, or add optional ack param to render_digest (ignored? or appended?). Better: add `ack=None` to render_digest? Existing tests call with 6 args — fine if optional. But should markdown digest show response time too? Keep digest as-is (issue only asked card). Simplest: call with different arity.\n\nLet me restructure main to build kwargs.",
+    "content": "",
+    "tool_calls": [
+      {
+        "id": "call_6fd9d37d92c541189611d579",
+        "type": "function",
+        "function": {
+          "name": "write_file",
+          "arguments": "{\"content\": \"\\\"\\\"\\\"命令行入口：python -m oncall_digest.cli --day 2026-08-17\\\"\\\"\\\"\\nimport argparse\\n\\nfrom .aggregate import (ack_latency, busiest_hour, count_by_assignee,\\n                        resolve_latency, severity_breakdown)\\nfrom .format import render_digest, render_wecom_card\\nfrom .load import load_alerts\\n\\n\\ndef build_parser():\\n    parser = argparse.ArgumentParser(description=\\\"生成值班日报\\\")\\n    parser.add_argument(\\\"--day\\\", default=None, help=\\\"只看某一天，格式 2026-08-17\\\")\\n    parser.add_argument(\\\"--team\\\", default=None,\\n                        help=\\\"只统计某个组，如 交易组 / 基础架构组\\\")\\n    parser.add_argument(\\\"--format\\\", dest=\\\"fmt\\\", choices=(\\\"markdown\\\", \\\"wecom\\\"),\\n                        default=\\\"markdown\\\",\\n                        help=\\\"输出格式：markdown（默认）或 wecom（企业微信机器人卡片）\\\")\\n    parser.add_argument(\\\"--wecom\\\", action=\\\"store_true\\\",\\n                        help=\\\"等价于 --format wecom\\\")\\n    return parser\\n\\n\\ndef main(argv=None):\\n    args = build_parser().parse_args(argv)\\n\\n    alerts = load_alerts(args.day, team=args.team)\\n    day = args.day or \\\"全部记录\\\"\\n    if args.team:\\n        day = f\\\"{day} · {args.team}\\\"\\n\\n    common = (day, len(alerts), count_by_assignee(alerts),\\n              resolve_latency(alerts), busiest_hour(alerts),\\n              severity_breakdown(alerts))\\n    if args.wecom or args.fmt == \\\"wecom\\\":\\n        print(render_wecom_card(*common, ack=ack_latency(alerts)))\\n    else:\\n        print(render_digest(*common))\\n\\n\\nif __name__ == \\\"__main__\\\":\\n    main()\", \"path\": \"oncall_digest/cli.py\"}"
+        },
+        "index": 0
+      }
+    ]
+  },
+  "elapsed_seconds": 2.902
+}

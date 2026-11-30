@@ -1,0 +1,45 @@
+{
+  "id": "bc3739d1-7c81-46eb-b786-0aba703eb256",
+  "role": "student",
+  "base_url": "https://maas.qianwenaiapi.com/compatible-mode/v1",
+  "model": "deepseek-v4.1-flash",
+  "max_tokens": 4096,
+  "reasoning_effort": "low",
+  "input_sha256": "53ef9fc019539d4f2047568b5908ab6132e74d6926cf6b4c0c06bbe042df94b1",
+  "started_at": 1796032805.503186,
+  "status": "ok",
+  "response_id": "chatcmpl-419f60a5-298c-9e51-bac2-010fee007aa8",
+  "returned_model": "deepseek-v4.1-flash",
+  "finish_reason": "tool_calls",
+  "usage": {
+    "prompt_tokens": 11862,
+    "total_tokens": 12813,
+    "completion_tokens": 951,
+    "prompt_tokens_details": {
+      "cached_tokens": 11392,
+      "image_tokens": 0,
+      "text_tokens": 11862
+    },
+    "completion_tokens_details": {
+      "reasoning_tokens": 45,
+      "text_tokens": 905
+    }
+  },
+  "response_message": {
+    "role": "assistant",
+    "reasoning_content": "Note: `if day is not None` — original used `if day is None: return alerts`. Behavior preserved for default.\n\n3) format.py: keep render_digest unchanged, add render_wecom_card.",
+    "content": "**3) 企业微信机器人卡片（format.py，保留原 Markdown 输出）**",
+    "tool_calls": [
+      {
+        "id": "call_814d7282161c40bb99bd5932",
+        "type": "function",
+        "function": {
+          "name": "write_file",
+          "arguments": "{\"content\": \"\\\"\\\"\\\"把统计结果渲染成日报。\\n\\n两种输出：\\n\\n- `render_digest`：Markdown 日报（终端里看、贴文档用）；\\n- `render_wecom_card`：企业微信群机器人消息体，`requests.post(webhook, json=...)` 就能直接推群。\\n\\\"\\\"\\\"\\n\\n\\ndef _minutes(value):\\n    \\\"\\\"\\\"耗时统一按整数分钟展示，小数四舍五入。\\\"\\\"\\\"\\n    return f\\\"{value:.0f} 分钟\\\"\\n\\n\\ndef _person_line(name, n, ack, resolve):\\n    \\\"\\\"\\\"一个人一行：呼叫次数 + 平均响应耗时 + 平均处理耗时。\\n\\n    没有闭环记录的人不显示对应的耗时，写\\\"0 分钟\\\"会被误读成响应神速。\\n    \\\"\\\"\\\"\\n    parts = [f\\\"{n} 次\\\"]\\n    if ack is not None:\\n        parts.append(f\\\"平均响应 {_minutes(ack)}\\\")\\n    if resolve is not None:\\n        parts.append(f\\\"平均处理 {_minutes(resolve)}\\\")\\n    return f\\\"> {name}：\\\" + \\\" · \\\".join(parts)\\n\\n\\ndef render_digest(day, total, calls, latency, busiest, severities):\\n    lines = [\\n        f\\\"# 值班日报 · {day}\\\",\\n        \\\"\\\",\\n        f\\\"- 告警总数：{total}\\\",\\n        f\\\"- 最忙时段：{busiest} 点\\\" if busiest else \\\"- 最忙时段：（今日无告警）\\\",\\n        \\\"\\\",\\n        \\\"## 呼叫次数\\\",\\n    ]\\n    if calls:\\n        for name, n in calls.most_common():\\n            # 没有闭环记录的人不显示耗时，写\\\"0 分钟\\\"会被误读成响应神速\\n            minutes = latency.get(name)\\n            tail = f\\\"，平均 {minutes:.0f} 分钟\\\" if minutes is not None else \\\"\\\"\\n            lines.append(f\\\"- {name} × {n}{tail}\\\")\\n    else:\\n        lines.append(\\\"- （今日无告警）\\\")\\n\\n    lines += [\\\"\\\", \\\"## 严重级别\\\"]\\n    if severities:\\n        for level, n in sorted(severities.items()):\\n            lines.append(f\\\"- {level} × {n}\\\")\\n    else:\\n        lines.append(\\\"- （今日无告警）\\\")\\n    return \\\"\\\\n\\\".join(lines) + \\\"\\\\n\\\"\\n\\n\\ndef render_wecom_card(day, total, calls, ack, resolve, busiest, severities):\\n    \\\"\\\"\\\"企业微信群机器人消息体（msgtype=markdown，群聊里显示成一张卡片）。\\n\\n    返回可直接 `json.dumps` 后 POST 到 webhook 的 dict。\\n\\n    企业微信的 markdown 只支持有限的语法：标题、加粗、引用（`>`，卡片里显示成\\n    灰色引用块）、`<font color=\\\"info|comment|warning\\\">`，不支持表格。\\n    \\\"\\\"\\\"\\n    lines = [f\\\"## 值班日报 · {day}\\\"]\\n\\n    if total:\\n        lines.append(f'> 告警总数：<font color=\\\"warning\\\">{total}</font>')\\n        lines.append(f\\\"> 最忙时段：{busiest} 点\\\" if busiest else \\\"> 最忙时段：—\\\")\\n        if severities:\\n            breakdown = \\\"，\\\".join(\\n                f\\\"{level} × {n}\\\" for level, n in sorted(severities.items())\\n            )\\n            lines.append(f\\\"> 严重级别：{breakdown}\\\")\\n    else:\\n        lines.append(\\\"> 今日无告警，值班同学可以早点睡\\\")\\n\\n    lines += [\\\"\\\", \\\"**呼叫次数与响应耗时**\\\"]\\n    if calls:\\n        for name, n in calls.most_common():\\n            lines.append(_person_line(name, n, ack.get(name), resolve.get(name)))\\n    else:\\n        lines.append(\\\"> （今日无告警）\\\")\\n\\n    content = \\\"\\\\n\\\".join(lines)\\n    return {\\\"msgtype\\\": \\\"markdown\\\", \\\"markdown\\\": {\\\"content\\\": content}}\", \"path\": \"oncall_digest/format.py\"}"
+        },
+        "index": 0
+      }
+    ]
+  },
+  "elapsed_seconds": 5.108
+}

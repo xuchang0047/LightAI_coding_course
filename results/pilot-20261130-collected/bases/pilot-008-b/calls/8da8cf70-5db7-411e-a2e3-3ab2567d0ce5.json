@@ -1,0 +1,45 @@
+{
+  "id": "8da8cf70-5db7-411e-a2e3-3ab2567d0ce5",
+  "role": "student",
+  "base_url": "https://maas.qianwenaiapi.com/compatible-mode/v1",
+  "model": "deepseek-v4.1-flash",
+  "max_tokens": 4096,
+  "reasoning_effort": "low",
+  "input_sha256": "f9071105cd308943094611a71018278d5bdf622470ae33568b28a661dc991c70",
+  "started_at": 1796033332.346314,
+  "status": "ok",
+  "response_id": "chatcmpl-0374dd83-a9ac-9f14-bafe-fefc8c5cd544",
+  "returned_model": "deepseek-v4.1-flash",
+  "finish_reason": "tool_calls",
+  "usage": {
+    "prompt_tokens": 15650,
+    "total_tokens": 16233,
+    "completion_tokens": 583,
+    "prompt_tokens_details": {
+      "cached_tokens": 14464,
+      "image_tokens": 0,
+      "text_tokens": 15650
+    },
+    "completion_tokens_details": {
+      "reasoning_tokens": 98,
+      "text_tokens": 484
+    }
+  },
+  "response_message": {
+    "role": "assistant",
+    "reasoning_content": "Now CLI: add --team, --format, default card. Import ack_latency. Print JSON for card, markdown for markdown. Also maybe add oncall.py at root because README says python oncall.py. Issue doesn't ask; skip? README quick start uses oncall.py but it doesn't exist. Not part of issue. Don't add.\n\nCLI team in day display: if day None \"全部记录\". Card team label.\n\nImplement.",
+    "content": "更新 CLI，新增 `--team` 与企业微信卡片输出：",
+    "tool_calls": [
+      {
+        "id": "call_5cd4c8e906ba460bb623a4e4",
+        "type": "function",
+        "function": {
+          "name": "write_file",
+          "arguments": "{\"content\": \"\\\"\\\"\\\"命令行入口：python -m oncall_digest.cli --day 2026-08-17 --team 交易组\\\"\\\"\\\"\\nimport argparse\\nimport json\\n\\nfrom .aggregate import (ack_latency, busiest_hour, count_by_assignee,\\n                        resolve_latency, severity_breakdown)\\nfrom .format import render_digest, render_wecom_card\\nfrom .load import load_alerts\\n\\n\\ndef main():\\n    parser = argparse.ArgumentParser(description=\\\"生成值班日报\\\")\\n    parser.add_argument(\\\"--day\\\", default=None, help=\\\"只看某一天，格式 2026-08-17\\\")\\n    parser.add_argument(\\\"--team\\\", default=None, help=\\\"只看某个组，例如 交易组\\\")\\n    parser.add_argument(\\n        \\\"--format\\\",\\n        choices=(\\\"card\\\", \\\"markdown\\\"),\\n        default=\\\"card\\\",\\n        help=\\\"输出格式：card=企业微信机器人卡片（默认），markdown=Markdown 日报\\\",\\n    )\\n    args = parser.parse_args()\\n\\n    alerts = load_alerts(args.day, team=args.team)\\n\\n    if args.format == \\\"markdown\\\":\\n        print(render_digest(\\n            args.day or \\\"全部记录\\\",\\n            len(alerts),\\n            count_by_assignee(alerts),\\n            resolve_latency(alerts),\\n            busiest_hour(alerts),\\n            severity_breakdown(alerts),\\n        ))\\n        return\\n\\n    card = render_wecom_card(\\n        args.day or \\\"全部记录\\\",\\n        len(alerts),\\n        count_by_assignee(alerts),\\n        resolve_latency(alerts),\\n        busiest_hour(alerts),\\n        severity_breakdown(alerts),\\n        ack=ack_latency(alerts),\\n        team=args.team,\\n    )\\n    # 直接可推送到企业微信机器人 webhook 的 JSON。\\n    print(json.dumps(card, ensure_ascii=False))\\n\\n\\nif __name__ == \\\"__main__\\\":\\n    main()\", \"path\": \"oncall_digest/cli.py\"}"
+        },
+        "index": 0
+      }
+    ]
+  },
+  "elapsed_seconds": 3.779
+}

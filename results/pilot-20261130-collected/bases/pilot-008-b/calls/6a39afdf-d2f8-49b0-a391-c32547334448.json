@@ -1,0 +1,44 @@
+{
+  "id": "6a39afdf-d2f8-49b0-a391-c32547334448",
+  "role": "student",
+  "base_url": "https://maas.qianwenaiapi.com/compatible-mode/v1",
+  "model": "deepseek-v4.1-flash",
+  "max_tokens": 4096,
+  "reasoning_effort": "low",
+  "input_sha256": "036157b3fe05975c7678395b0e2daf7c0e3065b822d91c0aee98d754b3bbd423",
+  "started_at": 1796033325.4246469,
+  "status": "ok",
+  "response_id": "chatcmpl-29053f85-4908-97e7-b2bf-a336ffa8cf02",
+  "returned_model": "deepseek-v4.1-flash",
+  "finish_reason": "tool_calls",
+  "usage": {
+    "prompt_tokens": 14087,
+    "total_tokens": 14408,
+    "completion_tokens": 321,
+    "prompt_tokens_details": {
+      "cached_tokens": 10112,
+      "image_tokens": 0,
+      "text_tokens": 14087
+    },
+    "completion_tokens_details": {
+      "text_tokens": 320
+    }
+  },
+  "response_message": {
+    "role": "assistant",
+    "reasoning_content": "",
+    "content": "接下来给 `load.py` 加 `team` 过滤参数：",
+    "tool_calls": [
+      {
+        "id": "call_a17b61b16d194b0bbd9b853c",
+        "type": "function",
+        "function": {
+          "name": "write_file",
+          "arguments": "{\"content\": \"\\\"\\\"\\\"读取告警记录。\\n\\n线上从 SNS 订阅落库的告警表里查；本地和测试环境读 sample_data。\\n\\\"\\\"\\\"\\nimport json\\nimport os\\nimport pathlib\\n\\nSAMPLE = pathlib.Path(__file__).parent.parent / \\\"sample_data\\\" / \\\"alerts.json\\\"\\n\\n\\ndef load_alerts(day=None, team=None):\\n    \\\"\\\"\\\"返回告警记录列表，`day` 形如 \\\"2026-08-17\\\"，`team` 形如 \\\"交易组\\\"。\\n\\n    离线开关默认打开：值班同学在自己机器上出一份日报，不该先去申一套 AWS 凭据。\\n    \\\"\\\"\\\"\\n    if os.environ.get(\\\"ONCALL_DIGEST_OFFLINE\\\", \\\"1\\\") == \\\"1\\\":\\n        alerts = json.loads(SAMPLE.read_text(encoding=\\\"utf-8\\\"))\\n        if day is not None:\\n            alerts = [a for a in alerts if a[\\\"fired_at\\\"].startswith(day)]\\n        if team is not None:\\n            alerts = [a for a in alerts if a.get(\\\"team\\\") == team]\\n        return alerts\\n    raise NotImplementedError(\\\"在线查询尚未接入，见 Issue #9\\\")\", \"path\": \"oncall_digest/load.py\"}"
+        },
+        "index": 0
+      }
+    ]
+  },
+  "elapsed_seconds": 2.124
+}

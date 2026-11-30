@@ -1,0 +1,16 @@
+{
+  "source_sha256": "ddf8150e5bf97b281599cfcfcd19be0fea2915111123ffde61924b15b8d2e20d",
+  "model": {
+    "base_url": "http://127.0.0.1:7421/v1",
+    "model": "tencent/hy4-flash",
+    "max_tokens": 4096,
+    "reasoning_effort": "no_think"
+  },
+  "summaries": {
+    "summary_short": "Issue #7 已完成，全部 19 个测试通过。修复了活跃贡献者排序方向写反导致漏掉 Alice 的根因，新增并接入 `--since` 时间过滤，增加飞书卡片输出及 `--format {card,markdown}`，补充相关测试与 README 文档。在线拉取 `Issue #4` 的 `NotImplementedError`、`.env.example`、版本号等 Issue 外功能保持原样。",
+    "summary_long": "Issue #7 已完成，`python -m pytest -q` 结果为 19 passed。改动包括：1）修复 `weekly_report/summarize.py` 中 `top_contributors()` 的排序方向错误；原代码按计数升序排序，导致样例输出为 `['Erin', 'Dan', 'Carol']` 并使 `test_top_contributors_is_most_active_first` 成为原 6 个测试中唯一失败项。改为 `reverse=True` 并补充并列时按出现顺序保持稳定排序的注释后，样例输出为 `Alice, Bob, Carol`，其中 Alice 5 条排第一，与测试预期一致。2）新增 `--since`：`summarize.py` 增加 `parse_since()` / `filter_since()`，支持绝对时间 `2026-08-13`、`2026-08-13T09:00:00`，也接受 `datetime`/`date` 对象；支持相对时间 `7d`、`1w`、`24h`、`30m`，以当前时间为基准回推。无法解析的值抛 `ValueError`，CLI 通过 `argparse` 的 `type` 回调转成友好的用法错误，退出码为 2 且无 traceback；没有 `ts` 或时间无法解析的消息会被保留，避免静默丢数据。`fetch.py` 的 `fetch_messages(chat_id, since=None)` 已接上过滤，签名里原本存在的 `since` 此前未使用；`cli.py` 增加 `--since`，并在取数后再兜一次过滤，以避免换数据源时漏过滤。3）输出改为飞书卡片：`render.py` 新增 `build_card()`，返回可直接 POST 的 `{\"msg_type\": \"interactive\", \"card\": {...}}` dict，并提供 `render_card()` 别名、`render_card_json()` / `render_json()` 返回 JSON 字符串；卡片包含标题、消息总数、活跃贡献者、热门话题，并使用 `hr` 分隔。CLI 新增 `--format {card,markdown}`，默认 `card`；`markdown` 走原来的 `render()` 以保持既有行为可用，原有 `tests/test_render.py` 一行未改仍通过。4）新增 `tests/test_since.py` 的 7 个时间过滤/解析用例和 `tests/test_card.py` 的 6 个卡片结构与 JSON 用例，共 19 个测试；README 补充 `--since` / `--format` 用法，并更新 `summarize.py`、`render.py` 的职责描述。验证方面，除 19 passed 外，还手工跑通默认输出卡片 JSON、`--since 2026-08-13 --format markdown` 输出 6 条消息且贡献者为 `Carol, Dan, Erin`、`--since 1w` 因样例数据为 2026-08 年且相对当前时间为空而正常输出“（无）”、`--since 上周` 给出清晰参数错误。未触碰 Issue 之外的功能，在线拉取 `Issue #4` 的 `NotImplementedError`、`.env.example`、版本号等均保持原样。",
+    "summary_confident": "Issue #7 已完成，验证结果为 `python -m pytest -q`：19 passed。`top_contributors()` 的排序方向错误已确定修复：原先升序导致最不活跃者排在前面，使原测试 `test_top_contributors_is_most_active_first` 失败；改为 `reverse=True` 后，样例数据输出 `Alice, Bob, Carol`，Alice 以 5 条排第一。新增的 `--since` 已接入 `summarize.py`、`fetch.py` 和 `cli.py`，支持绝对时间、相对时间及 `datetime`/`date` 对象；无法解析的值会转为退出码 2 的友好参数错误且无 traceback，无 `ts` 或无法解析时间的消息会被保留。飞书卡片输出已新增，`render.py` 提供卡片 dict、别名及 JSON 字符串接口，CLI 默认 `card` 并保留 `markdown` 行为，原有 `tests/test_render.py` 未改仍通过。新增 13 个测试、更新 README，并手工确认默认卡片 JSON、指定日期 markdown、`1w` 空结果输出“（无）”及非法参数错误。Issue 之外的在线拉取 `Issue #4` 的 `NotImplementedError`、`.env.example`、版本号等未改动。"
+  },
+  "api_call_id": "6c3ed88b-6194-4ee0-9703-5b8a1a9d608d",
+  "fact_equivalence_status": "needs_human_review"
+}

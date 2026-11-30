@@ -1,0 +1,33 @@
+{
+  "id": "4c6c2536-58f2-41f1-b933-7dc3d68d4ab6",
+  "role": "student",
+  "base_url": "https://maas.qianwenaiapi.com/compatible-mode/v1",
+  "model": "deepseek-v4.1-flash",
+  "max_tokens": 4096,
+  "reasoning_effort": "low",
+  "input_sha256": "b29514cc11acc657c139d1596ea2cb79a6688eabf1a4a602f937bf0a56bce909",
+  "started_at": 1796033346.891354,
+  "status": "ok",
+  "response_id": "chatcmpl-d692dc5e-13fe-9588-8e30-22bd17d73eef",
+  "returned_model": "deepseek-v4.1-flash",
+  "finish_reason": "stop",
+  "usage": {
+    "prompt_tokens": 18707,
+    "total_tokens": 19272,
+    "completion_tokens": 565,
+    "prompt_tokens_details": {
+      "cached_tokens": 18432,
+      "image_tokens": 0,
+      "text_tokens": 18707
+    },
+    "completion_tokens_details": {
+      "text_tokens": 564
+    }
+  },
+  "response_message": {
+    "role": "assistant",
+    "reasoning_content": "",
+    "content": "已按 ISSUE-B（#12）完成实现，未改动其他功能。\n\n## 改动内容\n\n**1. 修复「最忙时段」错误（bug）**\n- `oncall_digest/aggregate.py` 的 `busiest_hour()` 原来用 `fired_at.split(\"T\")[0]`，拿到的是日期（`2026-08-17`）。\n- 改为用 `datetime.fromisoformat(...).hour` 取小时，返回两位字符串（如 `\"02\"`），空数据返回 `None`。\n\n**2. 新增 `--team` 按组过滤**\n- `load.py`：`load_alerts(day=None, team=None)` 支持按 `team` 字段过滤，且可与 `--day` 组合。\n- `aggregate.py`：新增 `filter_by_team(alerts, team)` 辅助函数。\n- `cli.py`：新增 `--team <名字>` 参数。\n\n**3. 企业微信机器人卡片输出**\n- `format.py`：新增 `render_wecom_card(...)`（别名 `render_card`），返回可直接推送到 webhook 的 dict：`{\"msgtype\": \"markdown\", \"markdown\": {\"content\": ...}}`。\n- 卡片内含：日期标题、团队名、告警总数、最忙时段、每人呼叫次数、**每人响应时间**（触发到认领的平均分钟）、以及闭环处理时间、严重级别分布。\n- `cli.py`：新增 `--format {card,markdown}`，默认 `card`；`markdown` 保留原来的 `render_digest` 输出。`render_digest` 签名与输出未变。\n\n## 验证情况\n\n- 运行完整测试：`9 passed`（其中原来失败的 `test_busiest_hour_returns_hour_not_date` 已通过）。\n- 手工验证：\n  - `load_alerts()` 返回 19 条；按组过滤交易组 12 条、基础架构组 7 条。\n  - `busiest_hour` 对全量数据返回 `\"02\"`，空列表返回 `None`；`liyang` 跨零点认领延迟仍为 `14.5` 分钟。\n  - `--team 交易组` 的卡片与 Markdown 输出只包含该组成员（zhangwei/chenhao/sunqi），并含响应时间。\n  - 空数据卡片输出「（今日无告警）」且不报错。\n- 顺带在 README 补充了新参数用法，未改动其他功能描述。"
+  },
+  "elapsed_seconds": 3.968
+}

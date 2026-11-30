@@ -1,0 +1,45 @@
+{
+  "id": "f125cdac-d510-41e4-9a59-ee8135c630b7",
+  "role": "student",
+  "base_url": "https://maas.qianwenaiapi.com/compatible-mode/v1",
+  "model": "deepseek-v4.1-flash",
+  "max_tokens": 4096,
+  "reasoning_effort": "low",
+  "input_sha256": "4136987cbd596d4b8e7ea539e28017b330def472158fbd1a9991c31dfe8a5159",
+  "started_at": 1796032798.546669,
+  "status": "ok",
+  "response_id": "chatcmpl-da9d1a72-3c79-9f3e-8ab7-fcd93531c6d3",
+  "returned_model": "deepseek-v4.1-flash",
+  "finish_reason": "tool_calls",
+  "usage": {
+    "prompt_tokens": 10571,
+    "total_tokens": 11268,
+    "completion_tokens": 697,
+    "prompt_tokens_details": {
+      "cached_tokens": 8064,
+      "image_tokens": 0,
+      "text_tokens": 10571
+    },
+    "completion_tokens_details": {
+      "reasoning_tokens": 48,
+      "text_tokens": 648
+    }
+  },
+  "response_message": {
+    "role": "assistant",
+    "reasoning_content": "Now implement.\n\n1. Fix busiest_hour.\n2. Add filter_by_team in aggregate + team param in load_alerts.\n3. Add render_wecom_card in format.\n4. CLI flags.\n\nLet's write.",
+    "content": "基线确认：`busiest_hour` 把日期当小时。现在开始实现。\n\n**1) 修 bug + 加组过滤（aggregate.py）**",
+    "tool_calls": [
+      {
+        "id": "call_262e3ccfadc34707acb84ca0",
+        "type": "function",
+        "function": {
+          "name": "write_file",
+          "arguments": "{\"path\": \"oncall_digest/aggregate.py\", \"content\": \"\\\"\\\"\\\"把原始告警记录汇总成日报需要的统计量。\\\"\\\"\\\"\\nfrom collections import Counter, defaultdict\\nfrom datetime import datetime\\n\\n\\ndef _minutes_between(start, end):\\n    \\\"\\\"\\\"两个 ISO 时间戳之间相差多少分钟。\\n\\n    这里走 datetime 而不是直接拿时间部分相减，是因为告警经常跨零点——\\n    23:58 触发、次日 00:04 认领，只看时分会算出负数。\\n    \\\"\\\"\\\"\\n    delta = datetime.fromisoformat(end) - datetime.fromisoformat(start)\\n    return delta.total_seconds() / 60\\n\\n\\ndef _average_by_assignee(alerts, end_field):\\n    \\\"\\\"\\\"按人求平均耗时。end_field 缺失的记录直接跳过，未闭环的告警不该拉低平均值。\\\"\\\"\\\"\\n    buckets = defaultdict(list)\\n    for a in alerts:\\n        if not a.get(end_field):\\n            continue\\n        buckets[a[\\\"assignee\\\"]].append(_minutes_between(a[\\\"fired_at\\\"], a[end_field]))\\n    return {name: sum(v) / len(v) for name, v in buckets.items()}\\n\\n\\ndef filter_by_team(alerts, team):\\n    \\\"\\\"\\\"只留下某个组的告警；team 为 None 时原样返回。\\\"\\\"\\\"\\n    if team is None:\\n        return list(alerts)\\n    return [a for a in alerts if a.get(\\\"team\\\") == team]\\n\\n\\ndef count_by_assignee(alerts):\\n    \\\"\\\"\\\"每个人被呼叫了多少次。\\\"\\\"\\\"\\n    return Counter(a[\\\"assignee\\\"] for a in alerts)\\n\\n\\ndef ack_latency(alerts):\\n    \\\"\\\"\\\"每个人从告警触发到认领的平均分钟数。\\\"\\\"\\\"\\n    return _average_by_assignee(alerts, \\\"acked_at\\\")\\n\\n\\ndef resolve_latency(alerts):\\n    \\\"\\\"\\\"每个人从告警触发到关闭的平均分钟数。\\\"\\\"\\\"\\n    return _average_by_assignee(alerts, \\\"resolved_at\\\")\\n\\n\\ndef busiest_hour(alerts):\\n    \\\"\\\"\\\"哪个小时告警最多，返回两位小时数（如 \\\"02\\\"）。\\n\\n    注意取的是时刻里的小时部分，不是日期——`fired_at` 形如\\n    \\\"2026-08-17T02:03:00\\\"，按 \\\"T\\\" 切开后要的是后半段的前两位。\\n    \\\"\\\"\\\"\\n    hours = Counter(\\n        f\\\"{datetime.fromisoformat(a['fired_at']).hour:02d}\\\" for a in alerts\\n    )\\n    return hours.most_common(1)[0][0] if hours else None\\n\\n\\ndef severity_breakdown(alerts):\\n    \\\"\\\"\\\"告警按严重级别的分布。\\\"\\\"\\\"\\n    return Counter(a[\\\"severity\\\"] for a in alerts)\"}"
+        },
+        "index": 0
+      }
+    ]
+  },
+  "elapsed_seconds": 3.656
+}

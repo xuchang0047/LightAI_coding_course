@@ -1,0 +1,45 @@
+{
+  "id": "8673336e-0ded-4cb2-96ca-df14cfe98dfc",
+  "role": "student",
+  "base_url": "https://maas.qianwenaiapi.com/compatible-mode/v1",
+  "model": "deepseek-v4.1-flash",
+  "max_tokens": 4096,
+  "reasoning_effort": "low",
+  "input_sha256": "4f3b2f37aa349033ec55825b58885105ef958bb6f803266f2d8a90f9f347817c",
+  "started_at": 1796034030.871933,
+  "status": "ok",
+  "response_id": "chatcmpl-bb122d40-2fae-98dc-a97a-72fc4346678c",
+  "returned_model": "deepseek-v4.1-flash",
+  "finish_reason": "tool_calls",
+  "usage": {
+    "prompt_tokens": 14752,
+    "total_tokens": 15434,
+    "completion_tokens": 682,
+    "prompt_tokens_details": {
+      "cached_tokens": 14080,
+      "image_tokens": 0,
+      "text_tokens": 14752
+    },
+    "completion_tokens_details": {
+      "reasoning_tokens": 15,
+      "text_tokens": 666
+    }
+  },
+  "response_message": {
+    "role": "assistant",
+    "reasoning_content": "Add tests for new features. Then run full tests and CLI output check.",
+    "content": "",
+    "tool_calls": [
+      {
+        "id": "call_494cfb3bfe1d4ef6913d49c8",
+        "type": "function",
+        "function": {
+          "name": "write_file",
+          "arguments": "{\"content\": \"import json\\n\\nfrom oncall_digest.aggregate import busiest_hour, filter_by_team\\nfrom oncall_digest.format import render_wecom_card\\nfrom oncall_digest.load import load_alerts\\n\\n\\ndef test_load_alerts_filters_by_team():\\n    alerts = load_alerts(team=\\\"交易组\\\")\\n    assert alerts\\n    assert all(a[\\\"team\\\"] == \\\"交易组\\\" for a in alerts)\\n\\n\\ndef test_load_alerts_filters_by_day_and_team():\\n    alerts = load_alerts(\\\"2026-08-17\\\", team=\\\"交易组\\\")\\n    assert len(alerts) == 5\\n    assert all(a[\\\"fired_at\\\"].startswith(\\\"2026-08-17\\\") for a in alerts)\\n    assert all(a[\\\"team\\\"] == \\\"交易组\\\" for a in alerts)\\n\\n\\ndef test_load_alerts_without_team_keeps_everyone():\\n    assert len(load_alerts()) == len(load_alerts(team=None))\\n\\n\\ndef test_filter_by_team_is_noop_when_team_is_empty():\\n    alerts = load_alerts()\\n    assert filter_by_team(alerts, None) == alerts\\n\\n\\ndef test_busiest_hour_is_two_digit_hour():\\n    assert busiest_hour(load_alerts(\\\"2026-08-17\\\")) == \\\"02\\\"\\n    assert busiest_hour([]) is None\\n\\n\\ndef test_render_wecom_card_is_markdown_payload_with_response_times():\\n    payload = json.loads(render_wecom_card(\\n        \\\"2026-08-17\\\",\\n        7,\\n        {\\\"zhangwei\\\": 3, \\\"liyang\\\": 2},\\n        {\\\"zhangwei\\\": 58.0, \\\"liyang\\\": 42.0},\\n        \\\"02\\\",\\n        {\\\"P1\\\": 2},\\n        ack={\\\"zhangwei\\\": 12.0, \\\"liyang\\\": 10.0},\\n        team=\\\"交易组\\\",\\n    ))\\n    assert payload[\\\"msgtype\\\"] == \\\"markdown\\\"\\n    content = payload[\\\"markdown\\\"][\\\"content\\\"]\\n    assert \\\"值班日报 · 2026-08-17\\\" in content\\n    assert \\\"统计范围：交易组\\\" in content\\n    assert \\\"最忙时段：**02 点**\\\" in content\\n    assert \\\"zhangwei × 3，平均认领 12 分钟，平均关闭 58 分钟\\\" in content\\n    assert \\\"P1 × 2\\\" in content\\n\\n\\ndef test_render_wecom_card_handles_quiet_day():\\n    payload = json.loads(render_wecom_card(\\\"2026-08-20\\\", 0, {}, {}, None, {}))\\n    content = payload[\\\"markdown\\\"][\\\"content\\\"]\\n    assert \\\"最忙时段：（今日无告警）\\\" in content\\n    assert content.count(\\\"- （今日无告警）\\\") == 2\", \"path\": \"tests/test_issue12.py\"}"
+        },
+        "index": 0
+      }
+    ]
+  },
+  "elapsed_seconds": 3.436
+}

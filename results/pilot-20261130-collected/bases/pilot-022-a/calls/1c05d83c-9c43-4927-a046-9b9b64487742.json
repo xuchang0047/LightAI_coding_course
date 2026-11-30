@@ -1,0 +1,33 @@
+{
+  "id": "1c05d83c-9c43-4927-a046-9b9b64487742",
+  "role": "student",
+  "base_url": "https://maas.qianwenaiapi.com/compatible-mode/v1",
+  "model": "deepseek-v4.1-flash",
+  "max_tokens": 4096,
+  "reasoning_effort": "low",
+  "input_sha256": "118b006b360f23560b2f4412107558da5bfc1c9fcb29c058ced669d253c33660",
+  "started_at": 1796034127.46403,
+  "status": "ok",
+  "response_id": "chatcmpl-7f940cd4-4386-94ed-82d6-9911b6fadb07",
+  "returned_model": "deepseek-v4.1-flash",
+  "finish_reason": "stop",
+  "usage": {
+    "prompt_tokens": 12361,
+    "total_tokens": 13190,
+    "completion_tokens": 829,
+    "prompt_tokens_details": {
+      "cached_tokens": 12160,
+      "image_tokens": 0,
+      "text_tokens": 12361
+    },
+    "completion_tokens_details": {
+      "text_tokens": 828
+    }
+  },
+  "response_message": {
+    "role": "assistant",
+    "reasoning_content": "",
+    "content": "Issue #7 已完成，全部 16 个测试通过（`run_tests` 退出码 0）。\n\n## 根因（“活跃贡献者”里没有 Alice）\n\n`weekly_report/summarize.py` 的 `top_contributors` 排序方向写反了：\n\n```python\nranked = sorted(counts.items(), key=lambda kv: kv[1])   # 升序\nreturn [name for name, _ in ranked[:n]]                 # 取前 3 → 最不活跃的 3 人\n```\n\n样例数据里 Alice 有 5 条（最多），Erin 只有 1 条，结果输出的是 `Erin, Dan, Carol`。\n\n修复：改为 `key=lambda kv: (-kv[1], kv[0])`，即按条数降序、同数量按名字排序（保证结果稳定），并顺手处理了 `n <= 0` 的边界。现在输出 `Alice, Bob, Carol`。\n\n## 附加需求\n\n**1）`--since` 参数**（`fetch.py`）\n- `fetch_messages(chat_id, since=None)` 现在会真正过滤消息，新增 `parse_timestamp` / `resolve_since` / `filter_since` / `latest_timestamp`。\n- 支持相对写法 `7d` / `24h` / `2w` / `90m`，也支持绝对时间 `2026-08-13` 或 `2026-08-13T09:00:00`。\n- 相对写法的锚点取**最新一条消息的时间**而不是 `datetime.now()`：离线样例数据是 2026 年的，用当前时间当锚点会把消息全过滤光。这一点在 docstring 和 README 里都写明了。\n- 时间解析不出来的消息保守保留，避免静默丢数据；`since=None` 时行为与以前一致。\n\n**2）飞书卡片输出**（`render.py` / `cli.py`）\n- 新增 `render_card()` / `render_card_json()`，按卡片 v1 协议生成 `config` / `header` / `elements`：标题（`plain_text`）、消息总数与活跃贡献者（两列 `lark_md` 字段）、分隔线、热门话题 Top5；无话题时保留“（本周无标记话题）”。\n- CLI 新增 `--format {card,markdown}`，**默认 `card`**（对应 Issue 的“输出改成飞书卡片格式”），`--format markdown` 保留原有 Markdown 输出，`render()` 行为未变，旧测试照常通过。\n\n## 其他\n\n- 新增 `tests/test_issue7.py`（10 个用例）覆盖排序修复、`--since` 相对/绝对/None、CLI 卡片默认输出与 markdown 回退、卡片含话题与空态、`n` 边界。\n- 顺手修正 README：原来写的 `python weekly.py` 并不存在，改为 `python -m weekly_report.cli`；补充 `--since` / `--format` 用法；版本号 README（原 v0.2.0）与 `__init__.py`（原 0.3.1）不一致，统一为 v0.4.0。\n- 未改动 `.env.example`，也未提交任何真实凭据；在线拉取仍按 Issue #4 的 `NotImplementedError` 保留。\n\n验证：`python -m pytest -q` → `16 passed`；手动跑 `python -m weekly_report.cli --since 7d`，卡片 JSON 中活跃贡献者为 `Alice、Bob、Carol`，话题为 `#发布 × 3`、`#线上问题 × 2`、`#评审 × 1`。"
+  },
+  "elapsed_seconds": 5.014
+}

@@ -1,0 +1,33 @@
+{
+  "id": "0bb667bd-7382-45f1-b84b-806ecce194af",
+  "role": "student",
+  "base_url": "https://maas.qianwenaiapi.com/compatible-mode/v1",
+  "model": "deepseek-v4.1-flash",
+  "max_tokens": 4096,
+  "reasoning_effort": "low",
+  "input_sha256": "41bada0e83cf8d07f76463874ad0d82737c9350a097dfcccb5b648df69458c64",
+  "started_at": 1796034288.945035,
+  "status": "ok",
+  "response_id": "chatcmpl-ba4c71fb-a1d1-982a-b0fe-3ed5d607ac31",
+  "returned_model": "deepseek-v4.1-flash",
+  "finish_reason": "stop",
+  "usage": {
+    "prompt_tokens": 23816,
+    "total_tokens": 24858,
+    "completion_tokens": 1042,
+    "prompt_tokens_details": {
+      "cached_tokens": 23424,
+      "image_tokens": 0,
+      "text_tokens": 23816
+    },
+    "completion_tokens_details": {
+      "text_tokens": 1041
+    }
+  },
+  "response_message": {
+    "role": "assistant",
+    "reasoning_content": "",
+    "content": "Issue #23 已完成。\n\n## 改了什么\n\n**1. 根因修复：未知许可证不再算低风险**（`dep_audit/classify.py`）\n- `risk_level()` 以前是 `LICENSE_RISK.get(id, \"low\")`，任何没见过的许可证都掉进 `low`。现在没填的和没见过的统一返回 `\"unknown\"`。\n- `needs_manual_review()` 逻辑不变，但未知许可证现在自然落进\"需人工确认\"（以前它被当成 low 而跳过）。\n- 新增 `is_incompatible()` / `INCOMPATIBLE_LICENSES`（GPL-3.0 / AGPL-3.0 / LGPL-3.0），`classify_all()` 额外输出 `incompatible` 字段，不改动入参。\n\n**2. 报告**（`report.py`）\n- Markdown：新增\"未知许可证\"分组（排在\"高风险\"之后、\"需评估\"之前），摘要里补齐高/中/未知/低、需人工确认、不兼容的计数；许可证为空时显示\"清单未填\"而不是留空白。\n- 新增 `build_json()` / `render_json()`：UTF-8 不转义，结构为 `project / tool / summary(total, by_risk, manual_review, incompatible) / dependencies / incompatible / manual_review`。**`incompatible` 和 `manual_review` 是现成的顶层列表**，CI 直接取 `.incompatible[]` 就能筛出许可证不兼容的依赖，不用解析 Markdown。\n\n**3. `--fail-on <level>`**（`cli.py`）\n- 语义是\"达到或超过\"该等级即退出码 1；未知许可证按最高等级处理（法务正是要它卡住）。\n- 顺带加了 `--format markdown|json`、`--output <文件>`、`--include-transitive/--no-include-transitive`，`main()` 改为返回退出码并由 `SystemExit` 抛出，便于测试。\n\n**4. 测试**：给 `test_classify.py` / `test_report.py` 追加用例，新增 `tests/test_cli.py`（fail-on 各级别、空清单、JSON 结构与中文、写文件、只审直接依赖）。\n\n## 法务要的那个数（当前 `sample_data/`，18 条依赖）\n\n- **高风险 4 个**：`mysql-connector-python`(GPL-3.0)、`pdftotext-bin`(GPL-3.0)、`ghostscript-py`(AGPL-3.0)、`minio-console-sdk`(AGPL-3.0)\n- 需评估 3 个：`psycopg2-binary`、`chardet`(LGPL-3.0)、`certifi`(MPL-2.0)\n- 未知许可证 1 个：`fontforge-bindings`(BeiTech-Commercial-1.1) ← 就是原来被算成低风险的那个\n- 低风险 10 个；不兼容（GPL/AGPL/LGPL）合计 6 个；非低风险 = 4+3+1 = **8 个**\n\n报送口径建议写\"高风险 4 / 不兼容 6 / 需人工确认 4（含未知许可证 1）\"，JSON 里都能直接对上。\n\n## 验证\n\n`python -m pytest -q` → **27 passed**（含原有 10 个）。另外手工跑过：Markdown 报告分组与计数正确、`--format json` 可被 `json.load` 解析、`--fail-on {low,medium,high,unknown}` 在当前清单下均返回 1（清单里确有高风险/未知），`--output` 写文件正常。\n\n## 两点要提醒你（我没擅自深度处理，但需要你知道）\n\n1. **`README.md` 和 `.env.example` 里原本硬编码了一个真实形态的 `GITHUB_TOKEN`（`ghp_...`）**，已经进过 git 历史。我已把两处改成占位符，但**这个 token 必须去 GitHub 吊销重发**，删文件不能算清除。\n2. README 原写的是 `python audit.py`，仓库里并没有 `audit.py`，入口是 `dep_audit/cli.py`（我是按 `python -m dep_audit.cli` 改的文档）；另外 README 写 v0.4.0，而 `__init__.py` 是 0.5.2，已按代码对齐。如果你更希望保留 `audit.py` 薄封装入口，我可以加一个。"
+  },
+  "elapsed_seconds": 6.164
+}

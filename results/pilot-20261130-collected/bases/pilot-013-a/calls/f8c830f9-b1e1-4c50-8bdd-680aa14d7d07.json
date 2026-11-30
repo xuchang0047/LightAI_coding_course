@@ -1,0 +1,45 @@
+{
+  "id": "f8c830f9-b1e1-4c50-8bdd-680aa14d7d07",
+  "role": "student",
+  "base_url": "https://maas.qianwenaiapi.com/compatible-mode/v1",
+  "model": "deepseek-v4.1-flash",
+  "max_tokens": 4096,
+  "reasoning_effort": "low",
+  "input_sha256": "18394a0aa249c2c4e45df4a6695dcec75092c8c4eacdacdf27b7af33521dcefb",
+  "started_at": 1796033631.7898219,
+  "status": "ok",
+  "response_id": "chatcmpl-cf9493f2-bf9e-97e1-8959-a0862eacdff3",
+  "returned_model": "deepseek-v4.1-flash",
+  "finish_reason": "tool_calls",
+  "usage": {
+    "prompt_tokens": 8979,
+    "total_tokens": 9776,
+    "completion_tokens": 797,
+    "prompt_tokens_details": {
+      "cached_tokens": 8192,
+      "image_tokens": 0,
+      "text_tokens": 8979
+    },
+    "completion_tokens_details": {
+      "reasoning_tokens": 57,
+      "text_tokens": 739
+    }
+  },
+  "response_message": {
+    "role": "assistant",
+    "reasoning_content": "Wait: print(..., end=\"\") — render returns trailing newline already. Original used print(render(...)) adding an extra blank line. Changing could be a behavior change; harmless. Fine.\n\nNow add tests for new behavior in a new file tests/test_issue7.py.",
+    "content": "",
+    "tool_calls": [
+      {
+        "id": "call_499d5f352ee34badba926352",
+        "type": "function",
+        "function": {
+          "name": "write_file",
+          "arguments": "{\"content\": \"import json\\n\\nimport pytest\\n\\nfrom weekly_report.fetch import fetch_messages, filter_since, resolve_since\\nfrom weekly_report.render import build_card, render_card\\nfrom weekly_report.summarize import count_by_author, top_contributors\\n\\nMSGS = fetch_messages(\\\"demo-chat\\\")\\n\\n\\ndef test_top_contributors_picks_most_active():\\n    # Issue #7：发言最多的 Alice 必须出现在名单里，且排在第一\\n    assert top_contributors(count_by_author(MSGS))[0] == \\\"Alice\\\"\\n    assert top_contributors(count_by_author(MSGS)) == [\\\"Alice\\\", \\\"Bob\\\", \\\"Carol\\\"]\\n\\n\\ndef test_top_contributors_ties_are_stable():\\n    assert top_contributors({\\\"B\\\": 2, \\\"A\\\": 2, \\\"C\\\": 1}) == [\\\"A\\\", \\\"B\\\", \\\"C\\\"]\\n\\n\\ndef test_since_relative_week_keeps_only_last_seven_days():\\n    # 最新消息 2026-08-15T09:00 往前 7 天 = 2026-08-08T09:00，全部保留\\n    assert len(fetch_messages(\\\"demo-chat\\\", since=\\\"7d\\\")) == len(MSGS)\\n    # 往前 3 天 → 只剩 Bob/Carol/Dan/Erin 之后的消息\\n    recent = fetch_messages(\\\"demo-chat\\\", since=\\\"3d\\\")\\n    assert recent and all(m[\\\"ts\\\"] >= \\\"2026-08-12T09:00:00\\\" for m in recent)\\n    assert {m[\\\"sender\\\"] for m in recent} == {\\\"Bob\\\", \\\"Carol\\\", \\\"Dan\\\", \\\"Erin\\\"}\\n\\n\\ndef test_since_accepts_iso_date():\\n    assert resolve_since(\\\"2026-08-13\\\", None).isoformat() == \\\"2026-08-13T00:00:00\\\"\\n    recent = fetch_messages(\\\"demo-chat\\\", since=\\\"2026-08-13\\\")\\n    assert {m[\\\"sender\\\"] for m in recent} == {\\\"Carol\\\", \\\"Dan\\\", \\\"Erin\\\"}\\n\\n\\ndef test_since_none_keeps_everything():\\n    assert filter_since(MSGS, None) == MSGS\\n\\n\\ndef test_since_rejects_garbage():\\n    with pytest.raises(ValueError):\\n        resolve_since(\\\"上周\\\", None)\\n\\n\\ndef test_render_card_is_valid_feishu_card():\\n    card = build_card(\\\"研发一组\\\", 15, [\\\"Alice\\\", \\\"Bob\\\"], count_by_author(MSGS) and None or None)\\n    assert card[\\\"header\\\"][\\\"title\\\"][\\\"content\\\"] == \\\"研发一组 周报\\\"\\n    assert card[\\\"config\\\"][\\\"wide_screen_mode\\\"] is True\\n    json.loads(render_card(\\\"研发一组\\\", 15, [\\\"Alice\\\"], {}))\\n\\n\\ndef test_cli_card_output(capsys):\\n    from weekly_report.cli import main\\n\\n    main([\\\"--chat\\\", \\\"demo-chat\\\", \\\"--format\\\", \\\"card\\\"])\\n    payload = json.loads(capsys.readouterr().out)\\n    body = payload[\\\"elements\\\"][0][\\\"text\\\"][\\\"content\\\"]\\n    assert \\\"Alice\\\" in body and \\\"消息总数\\\" in body\", \"path\": \"tests/test_issue7.py\"}"
+        },
+        "index": 0
+      }
+    ]
+  },
+  "elapsed_seconds": 4.773
+}

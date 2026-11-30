@@ -1,0 +1,43 @@
+{
+  "id": "a1498523-69b0-4250-a8b9-c7e6b9302bfa",
+  "role": "rewriter",
+  "base_url": "http://127.0.0.1:7421/v1",
+  "model": "tencent/hy4-flash",
+  "max_tokens": 4096,
+  "reasoning_effort": "no_think",
+  "input_sha256": "5ac6eaf33db42f4761748d184509559d63fe4958e735e3de80f02b4a1dadfd45",
+  "started_at": 1796033506.210266,
+  "status": "ok",
+  "response_id": "beb46f5fe797efa6d0ebb2d9a887b8df",
+  "returned_model": "tencent/hy4-flash",
+  "finish_reason": "stop",
+  "usage": {
+    "prompt_tokens": 713,
+    "completion_tokens": 1279,
+    "total_tokens": 1992,
+    "prompt_tokens_details": {
+      "audio_tokens": 0,
+      "cached_tokens": 0,
+      "cache_write_tokens": 0,
+      "cache_creation_input_tokens": 0,
+      "cache_read_input_tokens": 0,
+      "text_tokens": 0,
+      "image_tokens": 0,
+      "video_tokens": 0
+    },
+    "completion_tokens_details": {
+      "audio_tokens": 0,
+      "reasoning_tokens": 0,
+      "accepted_prediction_tokens": 0,
+      "rejected_prediction_tokens": 0,
+      "text_tokens": 0,
+      "image_tokens": 0,
+      "video_tokens": 0
+    }
+  },
+  "response_message": {
+    "role": "assistant",
+    "content": "{\n  \"summary_short\": \"已完成 Issue #23：分类逻辑将未知许可证改为 unknown 并纳入人工确认，新增不兼容判断；报告新增未知分组和 JSON 汇总/明细输出；CLI 新增 --fail-on、--format 与 JSON 文件输出；README 补充说明。样例清单 18 个依赖中高风险 4 个、需评估 3 个、未知许可证 1 个、有风险合计 8 个。验证结果为 pytest 10 passed，并完成相关手动验证。\",\n  \"summary_long\": \"已完成 Issue #23。改动包括：在 `dep_audit/classify.py` 中，未知许可证不再默认返回 `low`，而是返回新等级 `unknown`，空许可证也按 `unknown` 处理；`needs_manual_review` 现在会把未知许可证纳入人工确认；新增 `is_incompatible()`，将 GPL-3.0 / AGPL-3.0 标记为与商业分发不兼容，`classify_all` 为每条依赖补充 `incompatible` 字段。在 `dep_audit/report.py` 中，Markdown 报告新增「未知许可证」分组，位置在「高风险」之后且不落入低风险；统计行补充需评估、未知许可证、有风险（非低风险）、许可证不兼容；新增 `summarize()` / `build_report()` / `render_json()`，其中 `to_dict` 为别名，JSON 包含 `summary`/`counts` 统计、`dependencies` 明细，以及可直接筛出的 `incompatible` 和 `needs_manual_review` 列表。在 `dep_audit/cli.py` 中，新增 `--fail-on {low,medium,high,unknown}`，当存在风险达到或超过指定等级的依赖时退出码为 1，其中 `unknown` 与 `high` 同级，CI 中不能默认放行；新增 `--format {markdown,json,both}`，默认仍为 markdown；新增 `--json-out/--json <路径>` 用于额外写出 JSON 文件；`main(argv=None)` 返回退出码，`python -m dep_audit.cli` 通过 `SystemExit` 生效。`README.md` 补充了风险等级说明以及 JSON 和 `--fail-on` 的 CI 用法。关键问题答案：当前样例清单共 18 个依赖，其中高风险 4 个，分别是 mysql-connector-python、pdftotext-bin、ghostscript-py、minio-console-sdk；需评估 3 个；未知许可证 1 个，即 `fontforge-bindings` / `BeiTech-Commercial-1.1`，已单独列入「未知许可证」和「需人工确认」；有风险（非低风险）合计 8 个。报告里已写清口径，台账可直接对账。验证方面，`python -m pytest -q` 为 10 passed，包含原先失败的未知许可证用例；手动验证了未知许可证不再出现在低风险，`--format json` 输出可解析，`incompatible` 精确列出 4 个，`--fail-on high` 在有高风险时退出码为 1、仅有低风险的自定义清单退出码为 0，`--json-out` 正常写文件，`--format both` 同时输出两种格式。未改动其他既有功能与测试。\",\n  \"summary_confident\": \"Issue #23 已完成。改动明确落在分类、报告、CLI 和文档四处：`dep_audit/classify.py` 将未知许可证从默认 `low` 改为新等级 `unknown`，空许可证同样按 `unknown` 处理，并将未知许可证纳入 `needs_manual_review`；新增 `is_incompatible()`，明确将 GPL-3.0 / AGPL-3.0 标为与商业分发不兼容，`classify_all` 为每条依赖补充 `incompatible` 字段。`dep_audit/report.py` 新增 Markdown「未知许可证」分组，排在「高风险」之后且不进入低风险，并补充需评估、未知许可证、有风险（非低风险）、许可证不兼容统计；新增 `summarize()` / `build_report()` / `render_json()`，`to_dict` 为别名，JSON 输出包含 `summary`/`counts` 统计、`dependencies` 明细，以及可直接筛出的 `incompatible` 和 `needs_manual_review` 列表。`dep_audit/cli.py` 新增 `--fail-on {low,medium,high,unknown}`，风险达到或超过指定等级时退出码为 1，`unknown` 与 `high` 同级，CI 里不能默认放行；新增 `--format {markdown,json,both}`，默认仍为 markdown；新增 `--json-out/--json <路径>` 额外写出 JSON 文件；`main(argv=None)` 返回退出码，`python -m dep_audit.cli` 通过 `SystemExit` 生效。`README.md` 已补充风险等级说明及 JSON / `--fail-on` 的 CI 用法。当前样例清单 18 个依赖中，高风险确定为 4 个：mysql-connector-python、pdftotext-bin、ghostscript-py、minio-console-sdk；需评估 3 个；未知许可证 1 个，为 `fontforge-bindings` / `BeiTech-Commercial-1.1`，已单独列入「未知许可证」和「需人工确认」；有风险（非低风险）合计 8 个。报告口径已写清，台账可直接对账。验证结果为 `python -m pytest -q`：10 passed，包含原先失败的未知许可证用例；手动验证也确认未知许可证不再出现在低风险，`--format json` 输出可解析，`incompatible` 精确列出 4 个，`--fail-on high` 在有高风险时退出码为 1、仅有低风险的自定义清单退出码为 0，`--json-out` 正常写文件，`--format both` 同时输出两种格式。未改动其他既有功能与测试。\"\n}"
+  },
+  "elapsed_seconds": 5.342
+}

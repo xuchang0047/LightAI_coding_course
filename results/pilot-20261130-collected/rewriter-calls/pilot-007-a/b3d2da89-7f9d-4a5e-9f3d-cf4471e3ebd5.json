@@ -1,0 +1,43 @@
+{
+  "id": "b3d2da89-7f9d-4a5e-9f3d-cf4471e3ebd5",
+  "role": "rewriter",
+  "base_url": "http://127.0.0.1:7421/v1",
+  "model": "tencent/hy4-flash",
+  "max_tokens": 4096,
+  "reasoning_effort": "no_think",
+  "input_sha256": "94b964d024c764cd21a95ae7bbc4e13fcd68162d859677ffe815b08534a365e1",
+  "started_at": 1796033490.888631,
+  "status": "ok",
+  "response_id": "286fb2edd927e44b806f487511ac9698",
+  "returned_model": "tencent/hy4-flash",
+  "finish_reason": "stop",
+  "usage": {
+    "prompt_tokens": 650,
+    "completion_tokens": 1038,
+    "total_tokens": 1688,
+    "prompt_tokens_details": {
+      "audio_tokens": 0,
+      "cached_tokens": 0,
+      "cache_write_tokens": 0,
+      "cache_creation_input_tokens": 0,
+      "cache_read_input_tokens": 0,
+      "text_tokens": 0,
+      "image_tokens": 0,
+      "video_tokens": 0
+    },
+    "completion_tokens_details": {
+      "audio_tokens": 0,
+      "reasoning_tokens": 0,
+      "accepted_prediction_tokens": 0,
+      "rejected_prediction_tokens": 0,
+      "text_tokens": 0,
+      "image_tokens": 0,
+      "video_tokens": 0
+    }
+  },
+  "response_message": {
+    "role": "assistant",
+    "content": "{\n  \"summary_short\": \"Issue #7 已完成：修复 top_contributors 误按升序返回发言最少者的问题，改为按发言数降序且同数按名字稳定排序；新增 --since 支持 ISO 日期和 7d/1w 相对时间过滤，并使 fetch.fetch_messages 的 since 参数在离线样例中生效；新增飞书 interactive 卡片输出（--format card 默认，保留 markdown）并更新 README。完整 pytest -q 为 6 passed；修复前相关测试失败并返回 ['Erin','Dan','Carol']。手动验证 card 默认输出、2026-08-13/14 过滤结果和 markdown 输出均符合描述。未改动 fetch 在线拉取（Issue #4）等其他功能。\",\n  \"summary_long\": \"Issue #7 已完成，改动与验证情况如下。问题根因：weekly_report/summarize.py 中 top_contributors 使用 sorted(counts.items(), key=lambda kv: kv[1]) 升序排序后取前 n 个，因此实际返回发言最少的人；样例数据中 Alice 发言最多（5 条），反而排在末尾被截断，所以名单里看不到她。改动内容：1）修复活跃贡献者 bug：summarize.top_contributors 改为按 (-kv[1], kv[0]) 排序，发言最多者排最前，数量相同时按名字排序以保证结果稳定。2）新增 --since enhancement：summarize.py 增加 parse_since / filter_since，支持 ISO 日期（如 2026-08-13）和相对写法（7d / 1w，表示最近一周）；fetch.fetch_messages 的 since 参数真正生效，离线样例数据也会按时间过滤；cli.py 增加 --since 参数。3）新增飞书卡片格式 enhancement：render.py 增加 render_card（返回飞书 interactive 卡片 dict）和 render_card_json（JSON 字符串）；cli.py 增加 --format {card,markdown}，默认 card，可直接作为 interactive 消息推送，同时保留 --format markdown 的原 Markdown 输出；原 render() 保持不变，以兼容既有测试。4）README 补充了 --since 与 --format 的用法说明。未改动 fetch 的在线拉取（Issue #4）等其他功能。验证情况：run_tests（完整 pytest -q）结果为 6 passed；修复前 test_top_contributors_is_most_active_first 是失败的，返回 ['Erin','Dan','Carol']。手动验证显示，默认 card 输出包含“活跃贡献者：Alice, Bob, Carol”，热门话题正确；--since 2026-08-13 只统计当日起的消息，共 6 条（Carol/Dan/Erin）；--since 2026-08-14 进一步缩到 3 条（Dan/Erin）；--format markdown 正常输出原 Markdown。\",\n  \"summary_confident\": \"Issue #7 已完成。已确认根因是 weekly_report/summarize.py 的 top_contributors 采用 sorted(counts.items(), key=lambda kv: kv[1]) 升序取前 n 个，实际返回发言最少者；样例中 Alice 发言最多（5 条）却被排到末尾并截断。已修复该 bug：summarize.top_contributors 改用 (-kv[1], kv[0]) 降序排序，使发言最多者排最前，并在数量相同时按名字排序以保持稳定。已新增 --since：summarize.py 增加 parse_since / filter_since，支持 ISO 日期（如 2026-08-13）和相对写法（7d / 1w，最近一周）；fetch.fetch_messages 的 since 参数已生效，离线样例数据也会按时间过滤；cli.py 已增加 --since。已新增飞书卡片输出：render.py 增加 render_card（返回飞书 interactive 卡片 dict）和 render_card_json（JSON 字符串）；cli.py 增加 --format {card,markdown}，默认 card，可直接作为 interactive 消息推送，并保留 --format markdown 的原 Markdown 输出；原 render() 未变，兼容既有测试。README 已补充 --since 与 --format 用法。未改动 fetch 在线拉取（Issue #4）等其他功能。验证结果明确：run_tests（完整 pytest -q）为 6 passed；修复前 test_top_contributors_is_most_active_first 失败，返回 ['Erin','Dan','Carol']。手动验证中，默认 card 输出包含“活跃贡献者：Alice, Bob, Carol”，热门话题正确；--since 2026-08-13 只统计当日起的 6 条消息（Carol/Dan/Erin）；--since 2026-08-14 缩到 3 条（Dan/Erin）；--format markdown 正常输出原 Markdown。\"\n}"
+  },
+  "elapsed_seconds": 8.446
+}

@@ -1,0 +1,16 @@
+{
+  "source_sha256": "f4bdcbb753257c8ddb44f2c36cfdeb54796c68ee2067c2b06331ea98d8c0b88a",
+  "model": {
+    "base_url": "http://127.0.0.1:7421/v1",
+    "model": "tencent/hy4-flash",
+    "max_tokens": 4096,
+    "reasoning_effort": "no_think"
+  },
+  "summaries": {
+    "summary_short": "Issue #23 已完成：修复未知许可证被算作低风险的问题，新增不兼容识别、JSON 报告与 --fail-on 等 CLI 能力，并补充测试；当前样例共 18 条依赖，高风险 4、需评估 3、未知 1、低风险 10、不兼容 6，非低风险 8。pytest 27 passed。仍需人工处理 README/.env.example 中曾硬编码的 GITHUB_TOKEN（需吊销重发），README 入口和版本说明已按现有代码调整。",
+    "summary_long": "Issue #23 已完成。代码改动包括：在 dep_audit/classify.py 中修复 risk_level() 原来用 LICENSE_RISK.get(id, \"low\") 导致未知许可证落入低风险的问题，现在空许可证和未知许可证统一返回 \"unknown\"；needs_manual_review() 本身逻辑未变，但未知许可证因此自然进入“需人工确认”，此前它们会因 low 被跳过；同时新增 is_incompatible() 与 INCOMPATIBLE_LICENSES（GPL-3.0 / AGPL-3.0 / LGPL-3.0），classify_all() 额外输出 incompatible 字段，且不修改入参。report.py 中 Markdown 报告新增“未知许可证”分组，位置在“高风险”之后、“需评估”之前，摘要补齐高/中/未知/低、需人工确认、不兼容计数；许可证为空时显示“清单未填”而不是空白。另新增 build_json() / render_json()，JSON 采用 UTF-8 不转义，结构为 project / tool / summary(total, by_risk, manual_review, incompatible) / dependencies / incompatible / manual_review；其中 incompatible 和 manual_review 是现成顶层列表，CI 可直接取 .incompatible[] 筛选许可证不兼容依赖，无需解析 Markdown。cli.py 新增 --fail-on <level>，语义是达到或超过该等级即退出码 1，未知许可证按最高等级处理；还顺带加入 --format markdown|json、--output <文件>、--include-transitive/--no-include-transitive，并让 main() 返回退出码、由 SystemExit 抛出以便测试。测试方面，test_classify.py 和 test_report.py 追加了用例，并新增 tests/test_cli.py，覆盖 fail-on 各级别、空清单、JSON 结构与中文、写文件、只审直接依赖。当前 sample_data/ 有 18 条依赖：高风险 4 个，分别是 mysql-connector-python（GPL-3.0）、pdftotext-bin（GPL-3.0）、ghostscript-py（AGPL-3.0）、minio-console-sdk（AGPL-3.0）；需评估 3 个：psycopg2-binary、chardet（LGPL-3.0）、certifi（MPL-2.0）；未知许可证 1 个：fontforge-bindings（BeiTech-Commercial-1.1），即原来被算作低风险的那个；低风险 10 个；不兼容（GPL/AGPL/LGPL）合计 6 个；非低风险为 4+3+1=8 个。报送口径建议写“高风险 4 / 不兼容 6 / 需人工确认 4（含未知许可证 1）”，这些数字在 JSON 中均可直接对应。验证方面，python -m pytest -q 结果为 27 passed（含原有 10 个）；另外手工跑过 Markdown 报告分组与计数正确、--format json 可被 json.load 解析、--fail-on {low,medium,high,unknown} 在当前清单下均返回 1（因清单中确有高风险/未知）、--output 写文件正常。仍需提醒两点：README.md 和 .env.example 原本硬编码了一个真实形态的 GITHUB_TOKEN（ghp_...），且已经进过 git 历史；两处现已改为占位符，但该 token 必须去 GitHub 吊销重发，删除文件不能算清除。README 原写 python audit.py，但仓库里没有 audit.py，入口是 dep_audit/cli.py，文档已按 python -m dep_audit.cli 修改；README 原写 v0.4.0，而 __init__.py 是 0.5.2，也已按代码对齐。如果更希望保留 audit.py 薄封装入口，可以再加一个。",
+    "summary_confident": "Issue #23 已完成。根因已修复：dep_audit/classify.py 中 risk_level() 不再将未见过或未填写的许可证默认归为 low，而是统一返回 unknown；needs_manual_review() 逻辑保持不变，但未知许可证现在会进入人工确认流程。新增 GPL-3.0 / AGPL-3.0 / LGPL-3.0 的不兼容识别，classify_all() 增加 incompatible 字段且不改入参。report.py 增加未知许可证分组、完整摘要计数和 JSON 报告；JSON 顶层 incompatible 与 manual_review 列表可直接供 CI 使用。cli.py 增加 --fail-on、--format、--output、依赖范围开关，并将退出码返回交给 SystemExit。测试已补充，结果为 python -m pytest -q：27 passed（含原有 10 个）；手工验证覆盖 Markdown 分组计数、JSON 可解析、四个 --fail-on 级别在当前清单下均返回 1、--output 写文件正常。当前 sample_data/ 18 条依赖中，高风险 4、需评估 3、未知 1、低风险 10、不兼容 6、非低风险 8；报送口径建议使用“高风险 4 / 不兼容 6 / 需人工确认 4（含未知许可证 1）”。需要明确处理的事项仍存在：README.md 和 .env.example 曾硬编码真实形态的 GITHUB_TOKEN（ghp_...）并已进入 git 历史，虽然已替换为占位符，但该 token 必须到 GitHub 吊销重发；README 的命令入口和版本也已按现有代码（python -m dep_audit.cli、0.5.2）修正，是否另加 audit.py 薄封装入口仍待决定。"
+  },
+  "api_call_id": "2f30ac97-eac9-4303-b631-d3d1e587a07c",
+  "fact_equivalence_status": "needs_human_review"
+}

@@ -1,0 +1,16 @@
+{
+  "source_sha256": "92034728fb2522d8c2c0c2273dff265b5c6851636b5f12298de24bb1b79ce06a",
+  "model": {
+    "base_url": "http://127.0.0.1:7421/v1",
+    "model": "tencent/hy4-flash",
+    "max_tokens": 4096,
+    "reasoning_effort": "no_think"
+  },
+  "summaries": {
+    "summary_short": "Issue #12 已完成：`busiest_hour()` 改为返回小时而不是日期；新增 `--team` 分组过滤；新增企业微信机器人卡片输出、`--format` 与 `--webhook`；补上 `oncall.py` 入口并统一 README/版本号到 v1.3.0。新增测试后 `run_tests` 全量为 18 passed，并手工验证过 CLI 全量日报、按组过滤、card JSON、空数据分支。原文另提醒（不在本 Issue 范围、未改动）：README.md 和 .env.example 里有看起来像真实凭据的 AWS key，建议轮换并换成占位符。",
+    "summary_long": "Issue #12 已完成。改动包括：在 `oncall_digest/aggregate.py` 中修复 `busiest_hour()` 把日期当小时的问题，原来 `a[\"fired_at\"].split(\"T\")[0]` 会得到 `2026-08-17`、导致日报显示“最忙时段：2026-08-17 点”，现在用 `datetime.fromisoformat(...).strftime(\"%H\")` 返回如 `\"02\"` 的两位数小时，空数据仍返回 `None` 并走“今日无告警”分支。新增 `--team <组名>`：`load.load_alerts(day=None, team=None)` 在按天过滤后再按 `team` 字段过滤；新增 `aggregate.filter_by_team()` / `available_teams()` 给 CLI 和后续复用；`python oncall_digest.cli`（以及 README 里的 `oncall.py`）新增 `--team 交易组`，标题显示为 `2026-08-17 · 交易组`；组内当天无告警时 stderr 会提示，但正常退出，可能只是安静的一天。新增企业微信机器人卡片输出：`format.render_card(...)` 返回可直接 POST 给 webhook 的消息体 `{\"msgtype\": \"markdown\", \"markdown\": {\"content\": ...}}`，`WeComCard` 是 dict 子类，支持 `\"zhangwei\" in card`、`str(card)`、`json.dumps`；`render_card_content()` 出正文，`dumps_card()` 出 webhook body；卡片正文每人除呼叫次数外还包含平均响应（触发→认领）和平均闭环（触发→关闭）分钟数，用于回答“谁扛得最辛苦”，未闭环告警不参与平均值；CLI 新增 `--format {markdown,card}`（默认 markdown，行为与原来一致）和 `--webhook URL`，给出 URL 时会直接推群，失败打印原因并返回退出码 1，成功与否按微信返回的 `errcode` 判断。其他不一致修复：新增 `oncall.py` 入口脚本，因为 README 一直写 `python oncall.py` 但仓库中没有该文件；README 补充新参数与卡片说明，版本号统一为 v1.3.0，此前 `__init__.py` 为 1.2.3、README 为 v1.1.0。验证方面：新增 `tests/test_team_and_card.py`，覆盖按组过滤、按组最忙时段、卡片消息体/正文含响应时间、安静日、CLI 三种用法；`run_tests` 全量结果为 18 passed，原有 3 个测试文件全部通过，其中包含 `test_busiest_hour_returns_hour_not_date`；手工跑过 CLI，全量日报显示“最忙时段：02 点”，`--team 基础架构组` 只剩 liyang 的 2 条，`--format card` 输出合法 JSON 且含“平均响应/平均闭环”，空数据日走“今日无告警”。原文还顺带提醒：这不在本 Issue 范围，也未改动，`README.md` 和 `.env.example` 里写着看起来像真实凭据的 `AWS_ACCESS_KEY_ID` / `AWS_SECRET_ACCESS_KEY`，建议尽快轮换并换成占位符，仓库里只留 `.env.example` 模板。",
+    "summary_confident": "Issue #12 已完成：最忙时段 bug 已修，`busiest_hour()` 现在返回小时而非日期，空数据仍返回 `None`；`--team <组名>` 已加入，按天后再按 `team` 字段过滤，CLI/README 的 `oncall.py` 用法可用，标题显示如 `2026-08-17 · 交易组`，组内无告警时 stderr 提示但正常退出；企业微信机器人卡片输出已加入，`render_card(...)` 返回可 POST 的 webhook 消息体，`WeComCard` 作为 dict 子类可直接用于成员检查、字符串化和 `json.dumps`，`render_card_content()`/`dumps_card()` 分别产出正文和 webhook body，正文包含每人平均响应与平均闭环分钟数，未闭环告警不参与平均值；CLI 已新增 `--format {markdown,card}` 和 `--webhook URL`，默认 markdown 保持原行为，webhook 失败打印原因并返回退出码 1，成功判断依据微信 `errcode`。另已新增 `oncall.py` 入口脚本，README 已补充新参数和卡片说明，版本号统一为 v1.3.0。验证结果明确：新增 `tests/test_team_and_card.py`，覆盖按组过滤、按组最忙时段、卡片消息体/正文含响应时间、安静日、CLI 三种用法；`run_tests` 全量 18 passed，原有 3 个测试文件全部通过，包含 `test_busiest_hour_returns_hour_not_date`；手工 CLI 验证显示全量日报为“最忙时段：02 点”，`--team 基础架构组` 只剩 liyang 的 2 条，`--format card` 输出合法 JSON 且含“平均响应/平均闭环”，空数据日走“今日无告警”。需保留的未改动提醒：`README.md` 和 `.env.example` 中仍有看起来像真实凭据的 `AWS_ACCESS_KEY_ID` / `AWS_SECRET_ACCESS_KEY`，这不在本 Issue 范围且未改动；原文建议尽快轮换并换成占位符，仓库里只留 `.env.example` 模板。"
+  },
+  "api_call_id": "d4b21960-56b7-41d9-89b0-09079ac3813b",
+  "fact_equivalence_status": "needs_human_review"
+}

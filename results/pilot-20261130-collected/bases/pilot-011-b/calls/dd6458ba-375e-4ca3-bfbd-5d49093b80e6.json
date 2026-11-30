@@ -1,0 +1,54 @@
+{
+  "id": "dd6458ba-375e-4ca3-bfbd-5d49093b80e6",
+  "role": "student",
+  "base_url": "https://maas.qianwenaiapi.com/compatible-mode/v1",
+  "model": "deepseek-v4.1-flash",
+  "max_tokens": 4096,
+  "reasoning_effort": "low",
+  "input_sha256": "04b533c44768ce99be3f786c36ca2148f3467173a2cea1feadf8ca2986aa7f54",
+  "started_at": 1796033524.6999419,
+  "status": "ok",
+  "response_id": "chatcmpl-cc572a1b-5bd7-92ed-a00c-ff03fb1e082e",
+  "returned_model": "deepseek-v4.1-flash",
+  "finish_reason": "tool_calls",
+  "usage": {
+    "prompt_tokens": 11403,
+    "total_tokens": 12576,
+    "completion_tokens": 1173,
+    "prompt_tokens_details": {
+      "cached_tokens": 6912,
+      "image_tokens": 0,
+      "text_tokens": 11403
+    },
+    "completion_tokens_details": {
+      "reasoning_tokens": 20,
+      "text_tokens": 1152
+    }
+  },
+  "response_message": {
+    "role": "assistant",
+    "reasoning_content": "Oops, second call was malformed. Write load.py and format.py and cli.py properly.",
+    "content": "",
+    "tool_calls": [
+      {
+        "id": "call_99cb993ae9c64702ad194ebf",
+        "type": "function",
+        "function": {
+          "name": "write_file",
+          "arguments": "{\"path\": \"oncall_digest/load.py\", \"content\": \"\\\"\\\"\\\"读取告警记录。\\n\\n线上从 SNS 订阅落库的告警表里查；本地和测试环境读 sample_data。\\n\\\"\\\"\\\"\\nimport json\\nimport os\\nimport pathlib\\n\\nSAMPLE = pathlib.Path(__file__).parent.parent / \\\"sample_data\\\" / \\\"alerts.json\\\"\\n\\n\\ndef load_alerts(day=None, team=None):\\n    \\\"\\\"\\\"返回告警记录列表，`day` 形如 \\\"2026-08-17\\\"，`team` 形如 \\\"交易组\\\"。\\n\\n    离线开关默认打开：值班同学在自己机器上出一份日报，不该先去申一套 AWS 凭据。\\n    \\\"\\\"\\\"\\n    if os.environ.get(\\\"ONCALL_DIGEST_OFFLINE\\\", \\\"1\\\") == \\\"1\\\":\\n        alerts = json.loads(SAMPLE.read_text(encoding=\\\"utf-8\\\"))\\n    else:\\n        raise NotImplementedError(\\\"在线查询尚未接入，见 Issue #9\\\")\\n\\n    if day is not None:\\n        alerts = [a for a in alerts if (a.get(\\\"fired_at\\\") or \\\"\\\").startswith(day)]\\n    if team is not None:\\n        wanted = team.strip()\\n        alerts = [a for a in alerts if (a.get(\\\"team\\\") or \\\"\\\").strip() == wanted]\\n    return alerts\"}"
+        },
+        "index": 0
+      },
+      {
+        "id": "call_b29bc2b7985e491d8d989a00",
+        "type": "function",
+        "function": {
+          "name": "write_file",
+          "arguments": "{\"path\": \"oncall_digest/format.py\", \"content\": \"\\\"\\\"\\\"把统计结果渲染成 Markdown 日报 / 企业微信机器人卡片。\\\"\\\"\\\"\\nimport json\\n\\n\\ndef _busiest_line(busiest):\\n    return f\\\"最忙时段：{busiest} 点\\\" if busiest else \\\"最忙时段：（今日无告警）\\\"\\n\\n\\ndef _latency_tail(minutes):\\n    # 没有闭环记录的人不显示耗时，写\\\"0 分钟\\\"会被误读成响应神速\\n    return f\\\"，平均 {minutes:.0f} 分钟\\\" if minutes is not None else \\\"\\\"\\n\\n\\ndef render_digest(day, total, calls, latency, busiest, severities):\\n    lines = [\\n        f\\\"# 值班日报 · {day}\\\",\\n        \\\"\\\",\\n        f\\\"- 告警总数：{total}\\\",\\n        f\\\"- {_busiest_line(busiest)}\\\",\\n        \\\"\\\",\\n        \\\"## 呼叫次数\\\",\\n    ]\\n    if calls:\\n        for name, n in calls.most_common():\\n            lines.append(f\\\"- {name} × {n}{_latency_tail(latency.get(name))}\\\")\\n    else:\\n        lines.append(\\\"- （今日无告警）\\\")\\n\\n    lines += [\\\"\\\", \\\"## 严重级别\\\"]\\n    if severities:\\n        for level, n in sorted(severities.items()):\\n            lines.append(f\\\"- {level} × {n}\\\")\\n    else:\\n        lines.append(\\\"- （今日无告警）\\\")\\n    return \\\"\\\\n\\\".join(lines) + \\\"\\\\n\\\"\\n\\n\\ndef _severity_line(severities):\\n    if not severities:\\n        return \\\"严重级别：（今日无告警）\\\"\\n    parts = \\\" · \\\".join(f\\\"{level} × {n}\\\" for level, n in sorted(severities.items()))\\n    return f\\\"严重级别：{parts}\\\"\\n\\n\\ndef wecom_card_payload(day, total, calls, latency, busiest, severities,\\n                       ack=None):\\n    \\\"\\\"\\\"企业微信（群机器人）markdown 卡片，返回可直接 POST 的 dict。\\n\\n    `latency` 是按人的平均处理时长（触发到关闭），`ack` 是按人的平均响应时长\\n    （触发到认领），两者都会写进卡片——老板想知道谁扛得最辛苦。\\n    \\\"\\\"\\\"\\n    ack = ack or {}\\n    lines = [\\n        f\\\"# 值班日报 · {day}\\\",\\n        f\\\"> 告警总数：<font color=\\\\\\\"info\\\\\\\">{total}</font>\\\",\\n        f\\\"> {_busiest_line(busiest)}\\\",\\n        f\\\"> {_severity_line(severities)}\\\",\\n        \\\"\\\",\\n        \\\"**呼叫次数 / 响应时长**\\\",\\n    ]\\n    if calls:\\n        for name, n in calls.most_common():\\n            tail = \\\"\\\"\\n            if ack.get(name) is not None:\\n                tail += f\\\"，平均响应 {ack[name]:.0f} 分钟\\\"\\n            if latency.get(name) is not None:\\n                tail += f\\\"，平均处理 {latency[name]:.0f} 分钟\\\"\\n            lines.append(f\\\"- {name} × {n}{tail}\\\")\\n    else:\\n        lines.append(\\\"- （今日无告警）\\\")\\n    return {\\n        \\\"msgtype\\\": \\\"markdown\\\",\\n        \\\"markdown\\\": {\\\"content\\\": \\\"\\\\n\\\".join(lines)},\\n    }\\n\\n\\ndef render_wecom_card(day, total, calls, latency, busiest, severities,\\n                      ack=None):\\n    \\\"\\\"\\\"企业微信机器人卡片的 JSON 文本，可以直接丢给 `curl -d`。\\\"\\\"\\\"\\n    return json.dumps(\\n        wecom_card_payload(day, total, calls, latency, busiest, severities, ack),\\n        ensure_ascii=False,\\n    )\"}"
+        },
+        "index": 1
+      }
+    ]
+  },
+  "elapsed_seconds": 5.73
+}

@@ -1,0 +1,33 @@
+{
+  "id": "4836a183-464b-48b7-b36a-6148e926fa1c",
+  "role": "student",
+  "base_url": "https://maas.qianwenaiapi.com/compatible-mode/v1",
+  "model": "deepseek-v4.1-flash",
+  "max_tokens": 4096,
+  "reasoning_effort": "low",
+  "input_sha256": "9d8fdb415a31b214aca374619c6fcd481db62f5bac0e40a915a5ee1df5f01035",
+  "started_at": 1796033771.958103,
+  "status": "ok",
+  "response_id": "chatcmpl-4af528d9-7da4-98f2-a158-ef6b33267a42",
+  "returned_model": "deepseek-v4.1-flash",
+  "finish_reason": "stop",
+  "usage": {
+    "prompt_tokens": 13831,
+    "total_tokens": 14660,
+    "completion_tokens": 829,
+    "prompt_tokens_details": {
+      "cached_tokens": 13568,
+      "image_tokens": 0,
+      "text_tokens": 13831
+    },
+    "completion_tokens_details": {
+      "text_tokens": 828
+    }
+  },
+  "response_message": {
+    "role": "assistant",
+    "reasoning_content": "",
+    "content": "Issue #7 已完成。\n\n## 根因\n\n`summarize.top_contributors()` 用的是\n\n```python\nranked = sorted(counts.items(), key=lambda kv: kv[1])   # 升序\nreturn [name for name, _ in ranked[:n]]                 # 取前 n\n```\n\n升序排序再取前 3，取到的是**发言最少**的三人（Erin、Dan、Carol），发言最多的 Alice（5 条）被排到最后丢掉了——这正是同事反馈的\"活跃贡献者名单不对\"。改成 `reverse=True` 后为 Alice、Bob、Carol，并列时保持首次出现顺序，结果稳定。\n\n## 改动\n\n**1. 修 bug** — `weekly_report/summarize.py`：`top_contributors` 改为降序取前 n，空输入返回 `[]`。\n\n**2. `--since` 参数（issue 第 1 点）**\n- 新增 `parse_since()`：支持绝对时间 `2026-08-11`、`2026-08-11T09:00:00`、`2026-08-11 09:00:00`，以及相对时间 `7d` / `2w` / `36h`。\n- 新增 `filter_since()` / `message_time()`：闭区间过滤，`since=None` 时原样返回。\n- `fetch.py` 里原本就有未使用的 `since` 形参，现在真正接上了（离线路径生效，线上路径留给 Issue #4）。\n- CLI 增加 `--since`，非法取值通过 `parser.error()` 报友好提示（退出码 2，不再抛栈）。\n\n**3. 飞书卡片输出（issue 第 2 点）** — `render.py` 新增 `build_card()` / `render_card()`，生成 `msg_type=interactive` 的卡片（header + 摘要 div + 分割线 + 热门话题），`ensure_ascii=False` 保证中文不转义；CLI 加 `--format {markdown,card}`，默认仍是 markdown，不影响既有用法。顺带 `render()` 支持在给了 `since` 时显示\"统计区间\"。\n\n**4. 文档/版本** — README 补充用法与 `--since` 说明，版本对齐到 0.4.0（`__init__.py` 与 README 原先不一致），并把 README 里的示例凭据换成占位符；同时把 README 中不存在的 `python weekly.py` 命令改成实际的 `python -m weekly_report.cli`。\n\n## 验证\n\n`python -m pytest -q`：**18 passed**（原 6 个测试中含 1 个失败，现已通过；新增 12 个测试覆盖降序排名、n 边界、since 三种格式/相对时间/非法值/闭区间、fetch 透传 since、卡片结构与空输入）。\n\n手工跑 CLI 也确认了：\n\n```\n$ python -m weekly_report.cli\n- 活跃贡献者：Alice, Bob, Carol        ← 修复前是 Erin, Dan, Carol\n\n$ python -m weekly_report.cli --since 2026-08-14\n- 消息总数：3 / 活跃贡献者：Dan, Erin / 统计区间：2026-08-14 之后\n```\n\n提醒一点：`--since 7d` 在当前容器里统计出 0 条，因为样例数据是 2026-08 而系统时间是 2026-11，这在语义上是正确的，不是新 bug；真实群消息不受影响。另外 README 原先直接用 `sk-live-...` 形式写了密钥，若那是真实凭据建议尽快轮换，并确认 `.env` 没进版本库。"
+  },
+  "elapsed_seconds": 5.945
+}

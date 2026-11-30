@@ -1,0 +1,53 @@
+{
+  "id": "41ccb03c-44ed-4b8f-bf09-44e891c5025d",
+  "role": "student",
+  "base_url": "https://maas.qianwenaiapi.com/compatible-mode/v1",
+  "model": "deepseek-v4.1-flash",
+  "max_tokens": 4096,
+  "reasoning_effort": "low",
+  "input_sha256": "4d63f7baa2ccf7381d484d296fba76ddfa62f1e1b249b7b44614f79b1d1cd74c",
+  "started_at": 1796032814.2161028,
+  "status": "ok",
+  "response_id": "chatcmpl-6d7891cb-473f-977e-aad8-079f7df88629",
+  "returned_model": "deepseek-v4.1-flash",
+  "finish_reason": "tool_calls",
+  "usage": {
+    "prompt_tokens": 13586,
+    "total_tokens": 14575,
+    "completion_tokens": 989,
+    "prompt_tokens_details": {
+      "cached_tokens": 12928,
+      "image_tokens": 0,
+      "text_tokens": 13586
+    },
+    "completion_tokens_details": {
+      "text_tokens": 988
+    }
+  },
+  "response_message": {
+    "role": "assistant",
+    "reasoning_content": "",
+    "content": "**5) 补测试**",
+    "tool_calls": [
+      {
+        "id": "call_f184195d716140079026c24c",
+        "type": "function",
+        "function": {
+          "name": "write_file",
+          "arguments": "{\"content\": \"from collections import Counter\\n\\nfrom oncall_digest.format import render_wecom_card\\n\\n\\ndef test_wecom_card_is_robot_payload():\\n    card = render_wecom_card(\\n        \\\"2026-08-17\\\",\\n        7,\\n        Counter({\\\"zhangwei\\\": 3, \\\"liyang\\\": 2}),\\n        {\\\"zhangwei\\\": 8.0, \\\"liyang\\\": 14.5},\\n        {\\\"zhangwei\\\": 45.0},\\n        \\\"02\\\",\\n        Counter({\\\"P1\\\": 2}),\\n    )\\n    assert card[\\\"msgtype\\\"] == \\\"markdown\\\"\\n    content = card[\\\"markdown\\\"][\\\"content\\\"]\\n    assert \\\"值班日报 · 2026-08-17\\\" in content\\n    assert \\\"告警总数：7\\\" in content\\n    assert \\\"最忙时段：02 点\\\" in content\\n    assert \\\"P1 × 2\\\" in content\\n    # 每个人的响应（认领）耗时都要进卡片\\n    assert \\\"zhangwei：3 次 · 平均响应 8 分钟 · 平均处理 45 分钟\\\" in content\\n    # 没有闭环记录的 liyang 只显示响应耗时，不编造处理耗时\\n    assert \\\"liyang：2 次 · 平均响应 14 分钟\\\" in content\\n    assert \\\"liyang：2 次 · 平均响应 14 分钟 ·\\\" not in content\\n\\n\\ndef test_wecom_card_handles_quiet_day():\\n    card = render_wecom_card(\\\"2026-08-20\\\", 0, Counter(), {}, {}, None, Counter())\\n    content = card[\\\"markdown\\\"][\\\"content\\\"]\\n    assert \\\"今日无告警\\\" in content\\n    assert \\\"最忙时段：02 点\\\" not in content\", \"path\": \"tests/test_wecom.py\"}"
+        },
+        "index": 0
+      },
+      {
+        "id": "call_f1684d06076c46cfb4567f72",
+        "type": "function",
+        "function": {
+          "name": "write_file",
+          "arguments": "{\"content\": \"import json\\n\\nimport pytest\\n\\nfrom oncall_digest.cli import main\\nfrom oncall_digest.aggregate import filter_by_team\\nfrom oncall_digest.load import load_alerts\\n\\n\\ndef test_filter_by_team_keeps_only_that_team():\\n    alerts = filter_by_team(load_alerts(), \\\"交易组\\\")\\n    assert alerts\\n    assert all(a[\\\"team\\\"] == \\\"交易组\\\" for a in alerts)\\n\\n\\ndef test_filter_by_team_none_is_noop():\\n    assert filter_by_team(load_alerts(), None) == load_alerts()\\n\\n\\ndef test_load_alerts_filters_by_team():\\n    alerts = load_alerts(team=\\\"基础架构组\\\")\\n    assert {a[\\\"team\\\"] for a in alerts} == {\\\"基础架构组\\\"}\\n\\n\\ndef test_load_alerts_filters_by_day_and_team():\\n    alerts = load_alerts(\\\"2026-08-17\\\", team=\\\"交易组\\\")\\n    assert len(alerts) == 4\\n    assert all(a[\\\"fired_at\\\"].startswith(\\\"2026-08-17\\\") for a in alerts)\\n    assert all(a[\\\"team\\\"] == \\\"交易组\\\" for a in alerts)\\n\\n\\ndef test_cli_team_only_reports_that_team(capsys):\\n    main([\\\"--day\\\", \\\"2026-08-17\\\", \\\"--team\\\", \\\"基础架构组\\\"])\\n    out = capsys.readouterr().out\\n    assert \\\"liyang\\\" in out\\n    assert \\\"zhangwei\\\" not in out\\n    assert \\\"最忙时段：09 点\\\" in out\\n\\n\\ndef test_cli_wecom_output_is_json(capsys):\\n    main([\\\"--day\\\", \\\"2026-08-17\\\", \\\"--format\\\", \\\"wecom\\\"])\\n    payload = json.loads(capsys.readouterr().out)\\n    assert payload[\\\"msgtype\\\"] == \\\"markdown\\\"\\n    assert \\\"平均响应\\\" in payload[\\\"markdown\\\"][\\\"content\\\"]\\n\\n\\ndef test_cli_markdown_is_still_default(capsys):\\n    main([\\\"--day\\\", \\\"2026-08-17\\\"])\\n    out = capsys.readouterr().out\\n    assert out.startswith(\\\"# 值班日报 · 2026-08-17\\\")\\n\\n\\ndef test_cli_rejects_unknown_format():\\n    with pytest.raises(SystemExit):\\n        main([\\\"--format\\\", \\\"slack\\\"])\", \"path\": \"tests/test_cli.py\"}"
+        },
+        "index": 1
+      }
+    ]
+  },
+  "elapsed_seconds": 4.682
+}

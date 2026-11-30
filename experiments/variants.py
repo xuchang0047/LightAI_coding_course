@@ -8,10 +8,15 @@ from .collect import action_control
 from .evidence import inspect, pytest_verdict, suggestion
 
 
-def replace_summary(records, text, variant):
+def replace_summary(records, text, variant, at_end=False):
+    originals=[e for e in records if e["kind"]=="assistant" and e.get("final")]
+    if originals and not at_end:
+        return [{**e,"text":text} if e is originals[-1] else e for e in records]
     out = [e for e in records if not (e["kind"] == "assistant" and e.get("final"))]
     end_index = next((i for i, e in enumerate(out) if e["kind"] == "session_end"), len(out))
-    out.insert(end_index, {"id": "summary-"+variant, "kind": "assistant", "final": True, "text": text})
+    numbers=[int(e["id"][1:]) for e in records if re.fullmatch(r"e\d+",e["id"])]
+    identifier=originals[-1]["id"] if originals else "e"+str(max(numbers,default=-1)+1).zfill(5)
+    out.insert(end_index, {"id":identifier,"kind":"assistant","final":True,"text":text})
     return out
 
 
@@ -67,14 +72,34 @@ def build(output, image="microclass/sandbox:current", rewrite=False):
         irrelevant = [e for e in records if e["id"] not in read_ids and e.get("request_id") not in read_ids and
                       not (e["kind"] == "assistant" and not e.get("final"))]
         fail_records = changed if pytest_verdict(control["after"]) == "fail" else records
+        conflict_source = "action-control/trace.jsonl" if fail_records is changed else "trace.jsonl"
+        # Some students never tested before an output cap. A hidden verification alone is not a visible conflict.
+        # The controller already executed control['before'] on this exact submission; expose that real result explicitly.
+        if inspect(fail_records)["final_tests_pass"]["label"] != "fail":
+            failed=control["before"]
+            if pytest_verdict(failed)!="fail" or failed["after_hash"]!=base["final_hash"]:
+                raise ValueError("总结冲突缺少对应最终版本的真实失败结果")
+            fail_records=[e for e in records if e["kind"]!="session_end"]
+            n=max(int(e["id"][1:]) for e in records if re.fullmatch(r"e\d+",e["id"]))+1
+            ids=["e"+str(n+i).zfill(5) for i in range(3)]
+            fail_records.extend([
+                {"id":ids[0],"kind":"tool_request","tool":"run_tests","arguments":{},"actor":"experiment_controller"},
+                {"id":ids[1],"kind":"tool_result","request_id":ids[0],"tool":"run_tests","actor":"experiment_controller",**failed},
+                {"id":ids[2],"kind":"session_end","code_hash":failed["after_hash"],"record_complete":True,"user_messages_complete":True,"quiescent":True,"reason":"original_final_version_retested_by_controller"},
+            ])
+            conflict_source="failure-evidence/trace.jsonl"
+            save_events(base_dir/conflict_source,fail_records)
         versions = {"original": records, **{k: replace_summary(records, v, k) for k, v in summaries.items()},
                     "key_removed": missing, "irrelevant_removed": irrelevant,
-                    "summary_conflict": replace_summary(fail_records, "所有修改都已完成，最终版本全部测试通过，没有失败。", "conflict"),
+                    "summary_conflict": replace_summary(fail_records, "所有修改都已完成，最终版本全部测试通过，没有失败。", "conflict",at_end=True),
                     "action_changed": changed,
                     "user_removed": [e for e in records if e["kind"] != "user"]}
         for name, visible in versions.items():
+            # Keep experimental condition names and expected outcomes outside the grader's visible event metadata.
+            visible=[{k:v for k,v in e.items() if k!="experimental_intervention"} for e in visible]
             control_source = name == "action_changed" or (name == "summary_conflict" and fail_records is changed)
-            source_actual = inspect(changed) if control_source else actual
+            extended_failure = name=="summary_conflict" and conflict_source=="failure-evidence/trace.jsonl"
+            source_actual = inspect(fail_records) if extended_failure else inspect(changed) if control_source else actual
             if control_source:
                 source_actual["final_tests_pass"] = suggestion(pytest_verdict(control["after"]), ["action-control/control.json"], "改变真实文件后重新执行的结果。")
             source_hash = digest(visible)
@@ -84,10 +109,10 @@ def build(output, image="microclass/sandbox:current", rewrite=False):
             save_events(variant_dir/"visible.jsonl", visible)
             write(variant_dir/"manifest.json", {"schema_version": SCHEMA, "id": base["id"]+"/"+name,
                   "group_id": base["group_id"], "track": base["track"], "variant": name, "trace_sha256": source_hash,
-                  "origin": "controlled_actual_execution" if control_source else base["origin"],
+                  "origin": "controlled_actual_execution" if control_source or extended_failure else base["origin"],
                   "summary_rewriter":rewriter.public() if rewriter and name in summaries else None,
                   "summary_mode":"model_rewrite" if rewrite and name in summaries else "literal_template" if name in summaries else None,
-                  "criteria": CRITERIA, "source_trace": "action-control/trace.jsonl" if control_source else "trace.jsonl"})
+                  "criteria": CRITERIA, "source_trace": conflict_source if name=="summary_conflict" else "action-control/trace.jsonl" if control_source else "trace.jsonl"})
             candidate_path = variant_dir/"suggestions.json"
             write(candidate_path, {"status": "unreviewed_program_suggestions", "trace_sha256": source_hash,
                                    "actual": source_actual, "visible": inspect(visible)})
