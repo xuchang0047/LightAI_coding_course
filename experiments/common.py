@@ -50,7 +50,8 @@ def load_env(path):
         tokens = shlex.split(value, comments=True)
         if len(tokens) > 1:
             raise ValueError(f"Quote values with spaces on line {number}")
-        os.environ.setdefault(name, tokens[0] if tokens else "")
+        if tokens and tokens[0]:
+            os.environ.setdefault(name, tokens[0])
 
 
 class Model:
@@ -59,6 +60,8 @@ class Model:
         self.base = os.environ.get(role.upper() + "_BASE_URL", "https://maas.qianwenaiapi.com/compatible-mode/v1").rstrip("/")
         self.name = os.environ.get(role.upper() + "_MODEL", "deepseek-v4.1-flash")
         self.key = os.environ.get("DASHSCOPE_API_KEY" if role == "student" else "JUDGE_API_KEY", "")
+        if role=="judge" and not self.key and os.environ.get("JUDGE_TOKEN_FILE"):
+            self.key=Path(os.environ["JUDGE_TOKEN_FILE"]).expanduser().read_text().strip()
         if not self.key:
             raise ValueError("尚未填写 " + ("DASHSCOPE_API_KEY" if role == "student" else "JUDGE_API_KEY"))
         url = urllib.parse.urlsplit(self.base)
@@ -92,7 +95,8 @@ class Model:
                 raise ValueError("模型未返回 choices")
             choice = result["choices"][0]
             meta.update(status="ok", response_id=result.get("id"), returned_model=result.get("model"),
-                        finish_reason=choice.get("finish_reason"), usage=result.get("usage", {}))
+                        finish_reason=choice.get("finish_reason"), usage=result.get("usage", {}),
+                        response_message={k:v for k,v in choice["message"].items() if k in {"role", "content", "tool_calls", "reasoning_content"}})
             return choice["message"], meta
         except urllib.error.HTTPError as exc:
             meta.update(status="error", http_status=exc.code, error_type="HTTPError")

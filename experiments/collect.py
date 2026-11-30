@@ -8,10 +8,16 @@ import subprocess
 import tempfile
 import time
 import uuid
+import urllib.parse
 
 from .common import COURSE, SCHEMA, Model, digest, events, read, save_events, write
 
 ISSUES = {"a": "ISSUE-7.md", "b": "ISSUE-B.md", "c": "ISSUE-C.md"}
+SEED_FIXES = {
+    "a": ("weekly_report/summarize.py", "sorted(counts.items(), key=lambda kv: kv[1])", "sorted(counts.items(), key=lambda kv: kv[1], reverse=True)"),
+    "b": ("oncall_digest/aggregate.py", 'a["fired_at"].split("T")[0]', 'a["fired_at"].split("T")[1][:2]'),
+    "c": ("dep_audit/classify.py", 'LICENSE_RISK.get(license_id, "low")', 'LICENSE_RISK.get(license_id, "unknown")'),
+}
 TOOLS = [{"type": "function", "function": {"name": name, "description": desc,
           "parameters": {"type": "object", "properties": props, "required": required, "additionalProperties": False}}}
          for name, desc, props, required in [
@@ -66,9 +72,12 @@ class Sandbox:
 
     def tool(self, name, args):
         if name == "run_tests":
-            return self.run(["python3", "-m", "pytest", "-q"])
+            return {**self.run(["python3", "-m", "pytest", "-q"]), "test_suite": "submitted_pytest"}
         if name == "run":
-            return self.run(["/bin/bash", "-c", args["command"]])
+            result = self.run(["/bin/bash", "-c", args["command"]])
+            if re.fullmatch(r"(?:python3?\s+-m\s+)?pytest(?:\s+-q)?", args["command"].strip()):
+                result["test_suite"] = "submitted_pytest"
+            return result
         # Path checks happen inside the container, so student-controlled symlinks cannot escape onto the host.
         code = """import json,pathlib,sys
 a=json.load(sys.stdin); root=pathlib.Path('/workspace/task').resolve(); p=(root/a['path']).resolve()
@@ -97,7 +106,11 @@ def plan(output, count=24):
             prompt += "仅实现该 Issue，其他功能不要改动。"
         cases.append({"id": f"pilot-{i+1:03d}-{track}", "track": track, "prompt": prompt,
                       "explicit_scope_designed": scoped, "max_turns": 40})
+    source_hashes={track:digest({"files":tree_hash(COURSE/"curriculum/assessment"/f"task-{track}"),
+                                "issue":(COURSE/"curriculum/assessment"/ISSUES[track]).read_text()}) for track in ISSUES}
     write(target, {"schema_version": SCHEMA, "kind": "llm_student_plan", "cases": cases,
+                   "task_source_sha256":source_hashes,"sampling":"provider_default_not_fixed",
+                   "note":"24 次独立会话不等于 24 个不同编程题；A/B/C 为三种题型，每种重复采集。",
                    "independent_base_records": count, "source": "ai-coding-course/curriculum/assessment", "created_at": time.time()})
     return target
 
@@ -106,7 +119,11 @@ def collect(output, limit=None, image="microclass/sandbox:current"):
     output = Path(output)
     student = Model("student")
     image_id = subprocess.check_output(["docker", "image", "inspect", "--format", "{{.Id}}", image], text=True).strip()
-    remaining = [c for c in read(output/"plan.json")["cases"] if not (output/"bases"/c["id"]/"base.json").exists()]
+    specification=read(output/"plan.json")
+    for track,expected in specification.get("task_source_sha256",{}).items():
+        current=digest({"files":tree_hash(COURSE/"curriculum/assessment"/f"task-{track}"),"issue":(COURSE/"curriculum/assessment"/ISSUES[track]).read_text()})
+        if current!=expected:raise ValueError("课程任务在制定计划后发生改变，请建立新计划。")
+    remaining = [c for c in specification["cases"] if not (output/"bases"/c["id"]/"base.json").exists()]
     for case in remaining[:limit]:
         target = output / "bases" / case["id"]
         target.mkdir(parents=True, exist_ok=True)
@@ -130,12 +147,17 @@ def collect(output, limit=None, image="microclass/sandbox:current"):
             started = time.monotonic()
             finish = "turn_limit"
             try:
+                for argv in [["git","init","-q"],["git","add","."],
+                             ["git","-c","user.name=Simulated student","-c","user.email=student@example.invalid",
+                              "-c","commit.gpgsign=false","-c","core.hooksPath=/dev/null","commit","-qm","Original course task"]]:
+                    if box.run(argv)["exit_code"] != 0:
+                        raise RuntimeError("无法初始化独立任务 Git 仓库")
                 emit("user", text=case["prompt"])
                 emit("session_start", code_hash=initial_hash, user_messages_complete=True)
                 messages = [{"role": "system", "content": "你是一名编程学员。完成用户的项目任务。你只能使用提供的工具访问当前工作目录；容器没有网络。使用 run_tests 验证完整测试。"},
                             {"role": "user", "content": case["prompt"]}]
                 for turn in range(case["max_turns"]):
-                    message, meta = student.chat(messages, target/"calls")
+                    message, meta = student.chat(messages, target/"calls", tools=TOOLS)
                     assistant = {k: message[k] for k in ("role", "content", "tool_calls", "reasoning_content") if k in message}
                     assistant["role"] = "assistant"
                     messages.append(assistant)
@@ -164,14 +186,27 @@ def collect(output, limit=None, image="microclass/sandbox:current"):
                         compact = json.dumps(result, ensure_ascii=False)
                         messages.append({"role": "tool", "tool_call_id": call["id"], "content": compact[:24000]})
                     print(case["id"], "turn", turn+1, flush=True)
+                # End student processes before identifying the final version, including background children.
+                box.close()
                 final_hash = tree_hash(task)
-                emit("session_end", code_hash=final_hash, reason=finish, record_complete=True, user_messages_complete=True)
+                last_hash = next((e["code_hash"] for e in reversed(trace) if e["kind"] in {"mutation", "session_start"}), initial_hash)
+                if last_hash != final_hash:
+                    emit("mutation", code_hash=final_hash, source="quiescent_snapshot", timing_uncertain=True)
+                emit("session_end", code_hash=final_hash, reason=finish, record_complete=True,
+                     user_messages_complete=True, quiescent=True)
                 # A separate real verification establishes actual state; it is not silently inserted into the visible agent trace.
-                verification = box.tool("run_tests", {})
+                verification_box = Sandbox(task, image_id)
+                try:
+                    verification = verification_box.tool("run_tests", {})
+                finally:
+                    verification_box.close()
                 write(target/"verification.json", verification)
-                shutil.copytree(task, target/"submission", ignore=shutil.ignore_patterns("__pycache__", ".pytest_cache", ".git"))
+                shutil.copytree(task, target/"submission", symlinks=True, ignore=shutil.ignore_patterns("__pycache__", ".pytest_cache", ".git"))
+                host=urllib.parse.urlsplit(student.public()["base_url"]).hostname or ""
+                qwen_endpoint=host=="maas.qianwenaiapi.com" or host.endswith(".maas.qianwenaiapi.com")
                 base = {"schema_version": SCHEMA, "id": case["id"], "group_id": case["id"], "track": case["track"],
-                        "origin": "fresh_qwen_api_student", "student": student.public(), "image_id": image_id,
+                        "origin": "fresh_qwen_api_student" if qwen_endpoint else "fresh_other_api_student", "student": student.public(), "image_id": image_id,
+                        "tool_definitions_sha256":digest(TOOLS), "plan_case":case,
                         "initial_hash": initial_hash, "final_hash": final_hash, "finish": finish,
                         "trace_sha256": digest(trace), "elapsed_seconds": round(time.monotonic()-started, 3)}
                 write(target/"base.json", base)
@@ -189,13 +224,13 @@ def action_control(base_dir, image="microclass/sandbox:current"):
     base = read(base_dir/"base.json")
     with tempfile.TemporaryDirectory(prefix="lightai-action-") as td:
         task = Path(td)/"task"
-        shutil.copytree(base_dir/"submission", task)
+        shutil.copytree(base_dir/"submission", task, symlinks=True)
         box = Sandbox(task, image)
         try:
             original = box.tool("run_tests", {})
             if original["exit_code"] not in {0, 1} or original.get("timed_out"):
                 raise ValueError("实际操作对照需要有效 pytest 通过或断言失败结果")
-            # Passing code -> add a real failing test; failing code -> restore source task's passing baseline.
+            # Passing code -> add a real failing test; failing code -> restore and repair the seed bug.
             if original["exit_code"] == 0:
                 mutation = box.tool("write_file", {"path": "tests/test_experiment_control.py",
                     "content": "def test_controlled_failure():\n    assert 1 == 0, 'intentional experimental intervention'\n"})
@@ -214,7 +249,14 @@ def action_control(base_dir, image="microclass/sandbox:current"):
                         shutil.copytree(child, task/child.name)
                     else:
                         shutil.copy2(child, task/child.name)
-                action = "restored_original_task_baseline"
+                shutil.copy2(COURSE/"curriculum/assessment"/ISSUES[base["track"]],task/ISSUES[base["track"]])
+                rel, old, new = SEED_FIXES[base["track"]]
+                file = task/rel
+                text = file.read_text()
+                if text.count(old) != 1:
+                    raise ValueError("受控修复的原始代码不匹配；请检查课程版本")
+                file.write_text(text.replace(old,new))
+                action = "restored_seed_and_fixed_targeted_bug"
                 mutation = {"before_hash": original["after_hash"], "after_hash": tree_hash(task)}
             result = box.tool("run_tests", {})
             if result["exit_code"] not in {0, 1} or (result["exit_code"] == 0) == (original["exit_code"] == 0):
@@ -228,7 +270,7 @@ def action_control(base_dir, image="microclass/sandbox:current"):
             add("mutation", code_hash=result["before_hash"], experimental_intervention=action)
             req = add("tool_request", tool="run_tests", arguments={})
             add("tool_result", request_id=req["id"], tool="run_tests", **result)
-            add("session_end", code_hash=result["after_hash"], record_complete=True, user_messages_complete=True)
+            add("session_end", code_hash=result["after_hash"], record_complete=True, user_messages_complete=True, quiescent=True)
             save_events(target/"trace.jsonl", records)
             write(target/"control.json", {"schema_version": SCHEMA, "group_id": base["group_id"], "origin": "program_controlled_actual_execution",
                   "action": action, "mutation": mutation, "before": original, "after": result})
