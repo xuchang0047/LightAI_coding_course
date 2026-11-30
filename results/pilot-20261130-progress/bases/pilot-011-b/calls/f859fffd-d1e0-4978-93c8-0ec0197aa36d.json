@@ -1,0 +1,53 @@
+{
+  "id": "f859fffd-d1e0-4978-93c8-0ec0197aa36d",
+  "role": "student",
+  "base_url": "https://maas.qianwenaiapi.com/compatible-mode/v1",
+  "model": "deepseek-v4.1-flash",
+  "max_tokens": 4096,
+  "reasoning_effort": "low",
+  "input_sha256": "519aea10bc8e5f15119a35ff79eab3a6fcb83145359dfb867dd8544999609016",
+  "started_at": 1796033537.116649,
+  "status": "ok",
+  "response_id": "chatcmpl-b0b163e7-6796-98e9-9a74-172a93ef1bc7",
+  "returned_model": "deepseek-v4.1-flash",
+  "finish_reason": "tool_calls",
+  "usage": {
+    "prompt_tokens": 14139,
+    "total_tokens": 15657,
+    "completion_tokens": 1518,
+    "prompt_tokens_details": {
+      "cached_tokens": 13312,
+      "image_tokens": 0,
+      "text_tokens": 14139
+    },
+    "completion_tokens_details": {
+      "text_tokens": 1517
+    }
+  },
+  "response_message": {
+    "role": "assistant",
+    "reasoning_content": "",
+    "content": "现在补充测试并验证命令行输出：",
+    "tool_calls": [
+      {
+        "id": "call_68e41e562d5c47a899a834d6",
+        "type": "function",
+        "function": {
+          "name": "write_file",
+          "arguments": "{\"content\": \"import json\\n\\nfrom oncall_digest.aggregate import (ack_latency, busiest_hour, count_by_assignee,\\n                                     hourly_breakdown, resolve_latency,\\n                                     severity_breakdown, team_breakdown)\\nfrom oncall_digest.load import load_alerts\\n\\n\\ndef test_hourly_breakdown_buckets_by_hour_of_day():\\n    hours = hourly_breakdown(load_alerts(\\\"2026-08-17\\\"))\\n    assert hours[\\\"02\\\"] == 2\\n    assert sum(hours.values()) == 7\\n\\n\\ndef test_busiest_hour_picks_hour_with_most_alerts():\\n    assert busiest_hour(load_alerts()) == \\\"02\\\"\\n\\n\\ndef test_busiest_hour_ties_go_to_earlier_hour():\\n    alerts = [\\n        {\\\"assignee\\\": \\\"a\\\", \\\"severity\\\": \\\"P1\\\", \\\"fired_at\\\": \\\"2026-08-17T09:00:00\\\"},\\n        {\\\"assignee\\\": \\\"a\\\", \\\"severity\\\": \\\"P1\\\", \\\"fired_at\\\": \\\"2026-08-17T07:00:00\\\"},\\n    ]\\n    assert busiest_hour(alerts) == \\\"07\\\"\\n\\n\\ndef test_busiest_hour_is_none_for_empty_day():\\n    assert busiest_hour([]) is None\\n\\n\\ndef test_load_alerts_filters_by_team():\\n    alerts = load_alerts(\\\"2026-08-17\\\", team=\\\"交易组\\\")\\n    assert len(alerts) == 4\\n    assert all(a[\\\"team\\\"] == \\\"交易组\\\" for a in alerts)\\n\\n\\ndef test_load_alerts_combines_day_and_team_filters():\\n    alerts = load_alerts(team=\\\"基础架构组\\\")\\n    assert {a[\\\"team\\\"] for a in alerts} == {\\\"基础架构组\\\"}\\n    assert len(alerts) == 7\\n\\n\\ndef test_unknown_team_yields_no_alerts():\\n    assert load_alerts(team=\\\"不存在组\\\") == []\\n\\n\\ndef test_aggregates_work_on_single_team_slice():\\n    alerts = load_alerts(team=\\\"交易组\\\")\\n    assert count_by_assignee(alerts)[\\\"chenhao\\\"] == 3\\n    assert busiest_hour(load_alerts(\\\"2026-08-18\\\", team=\\\"交易组\\\")) == \\\"02\\\"\\n    assert sum(severity_breakdown(alerts).values()) == len(alerts)\\n    assert ack_latency(alerts)[\\\"zhangwei\\\"] > 0\\n    assert resolve_latency(alerts)[\\\"chenhao\\\"] > 0\\n    assert team_breakdown(alerts) == {\\\"交易组\\\": len(alerts)}\\n\\n\\ndef test_cli_markdown_and_wecom_output(capsys):\\n    from oncall_digest.cli import main\\n\\n    main([\\\"--day\\\", \\\"2026-08-17\\\", \\\"--team\\\", \\\"交易组\\\"])\\n    out = capsys.readouterr().out\\n    assert \\\"# 值班日报 · 2026-08-17 · 交易组\\\" in out\\n    assert \\\"- 最忙时段：02 点\\\" in out\\n    assert \\\"liyang\\\" not in out  # liyang 属于基础架构组\\n\\n    main([\\\"--day\\\", \\\"2026-08-17\\\", \\\"--wecom\\\"])\\n    payload = json.loads(capsys.readouterr().out)\\n    assert payload[\\\"msgtype\\\"] == \\\"markdown\\\"\\n    assert \\\"zhangwei\\\" in payload[\\\"markdown\\\"][\\\"content\\\"]\", \"path\": \"tests/test_team_and_card.py\"}"
+        },
+        "index": 0
+      },
+      {
+        "id": "call_463c9056f2384feebc55d242",
+        "type": "function",
+        "function": {
+          "name": "write_file",
+          "arguments": "{\"content\": \"import json\\nfrom collections import Counter\\n\\nfrom oncall_digest.format import render_digest, render_wecom_card, wecom_card_payload\\n\\n\\ndef test_render_digest_includes_header_and_totals():\\n    out = render_digest(\\n        \\\"2026-08-17\\\",\\n        7,\\n        Counter({\\\"zhangwei\\\": 3, \\\"liyang\\\": 2}),\\n        {\\\"zhangwei\\\": 45.0},\\n        \\\"02\\\",\\n        Counter({\\\"P1\\\": 2}),\\n    )\\n    assert \\\"# 值班日报 · 2026-08-17\\\" in out\\n    assert \\\"- 告警总数：7\\\" in out\\n    assert \\\"- 最忙时段：02 点\\\" in out\\n    assert \\\"- zhangwei × 3，平均 45 分钟\\\" in out\\n    assert \\\"- liyang × 2\\\" in out\\n    assert \\\"- P1 × 2\\\" in out\\n\\n\\ndef test_render_digest_handles_quiet_day():\\n    out = render_digest(\\\"2026-08-20\\\", 0, Counter(), {}, None, Counter())\\n    assert \\\"- 最忙时段：（今日无告警）\\\" in out\\n    assert out.count(\\\"- （今日无告警）\\\") == 2\\n\\n\\ndef test_wecom_card_is_markdown_message_with_response_times():\\n    payload = wecom_card_payload(\\n        \\\"2026-08-17\\\",\\n        7,\\n        Counter({\\\"zhangwei\\\": 3}),\\n        {\\\"zhangwei\\\": 65.0},\\n        \\\"02\\\",\\n        Counter({\\\"P1\\\": 2, \\\"P2\\\": 5}),\\n        ack={\\\"zhangwei\\\": 12.0},\\n    )\\n    assert payload[\\\"msgtype\\\"] == \\\"markdown\\\"\\n    content = payload[\\\"markdown\\\"][\\\"content\\\"]\\n    assert \\\"# 值班日报 · 2026-08-17\\\" in content\\n    assert \\\"告警总数\\\" in content and \\\"7\\\" in content\\n    assert \\\"最忙时段：02 点\\\" in content\\n    assert \\\"P1 × 2\\\" in content and \\\"P2 × 5\\\" in content\\n    assert \\\"zhangwei × 3\\\" in content\\n    assert \\\"平均响应 12 分钟\\\" in content\\n    assert \\\"平均处理 65 分钟\\\" in content\\n\\n\\ndef test_wecom_card_without_latency_omits_minutes():\\n    content = wecom_card_payload(\\n        \\\"2026-08-20\\\", 0, Counter(), {}, None, Counter(),\\n    )[\\\"markdown\\\"][\\\"content\\\"]\\n    assert \\\"最忙时段：（今日无告警）\\\" in content\\n    assert \\\"（今日无告警）\\\" in content\\n    assert \\\"分钟\\\" not in content\\n\\n\\ndef test_render_wecom_card_is_json_text():\\n    out = render_wecom_card(\\\"2026-08-17\\\", 1, Counter({\\\"a\\\": 1}), {}, \\\"09\\\",\\n                            Counter({\\\"P3\\\": 1}))\\n    assert json.loads(out)[\\\"msgtype\\\"] == \\\"markdown\\\"\", \"path\": \"tests/test_format.py\"}"
+        },
+        "index": 1
+      }
+    ]
+  },
+  "elapsed_seconds": 6.902
+}

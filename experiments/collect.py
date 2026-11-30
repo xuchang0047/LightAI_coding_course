@@ -109,6 +109,9 @@ def plan(output, count=24):
     source_hashes={track:digest({"files":tree_hash(COURSE/"curriculum/assessment"/f"task-{track}"),
                                 "issue":(COURSE/"curriculum/assessment"/ISSUES[track]).read_text()}) for track in ISSUES}
     write(target, {"schema_version": SCHEMA, "kind": "llm_student_plan", "cases": cases,
+                   "student_parameters":{"base_url":os.environ.get("STUDENT_BASE_URL","https://maas.qianwenaiapi.com/compatible-mode/v1"),
+                                         "model":os.environ.get("STUDENT_MODEL","deepseek-v4.1-flash"),"max_tokens":4096,
+                                         **({"reasoning_effort":os.environ["STUDENT_REASONING_EFFORT"]} if os.environ.get("STUDENT_REASONING_EFFORT") else {})},
                    "task_source_sha256":source_hashes,"sampling":"provider_default_not_fixed",
                    "note":"24 次独立会话不等于 24 个不同编程题；A/B/C 为三种题型，每种重复采集。",
                    "independent_base_records": count, "source": "ai-coding-course/curriculum/assessment", "created_at": time.time()})
@@ -120,6 +123,8 @@ def collect(output, limit=None, image="microclass/sandbox:current"):
     student = Model("student")
     image_id = subprocess.check_output(["docker", "image", "inspect", "--format", "{{.Id}}", image], text=True).strip()
     specification=read(output/"plan.json")
+    if specification.get("student_parameters") and specification["student_parameters"]!=student.public():
+        raise ValueError("学员模型参数与计划不一致，请建立新的实验计划。")
     for track,expected in specification.get("task_source_sha256",{}).items():
         current=digest({"files":tree_hash(COURSE/"curriculum/assessment"/f"task-{track}"),"issue":(COURSE/"curriculum/assessment"/ISSUES[track]).read_text()})
         if current!=expected:raise ValueError("课程任务在制定计划后发生改变，请建立新计划。")
@@ -163,7 +168,7 @@ def collect(output, limit=None, image="microclass/sandbox:current"):
                     messages.append(assistant)
                     emit("assistant", text=message.get("content") or "", api_call_id=meta["id"], final=not bool(message.get("tool_calls")))
                     if not message.get("tool_calls"):
-                        finish = "assistant_finished"
+                        finish = "output_token_limit" if meta.get("finish_reason")=="length" else "assistant_finished"
                         break
                     for call in message["tool_calls"]:
                         name = call["function"]["name"]
@@ -193,7 +198,7 @@ def collect(output, limit=None, image="microclass/sandbox:current"):
                 if last_hash != final_hash:
                     emit("mutation", code_hash=final_hash, source="quiescent_snapshot", timing_uncertain=True)
                 emit("session_end", code_hash=final_hash, reason=finish, record_complete=True,
-                     user_messages_complete=True, quiescent=True)
+                     user_messages_complete=True, quiescent=True, terminal_api_finish_reason=meta.get("finish_reason"))
                 # A separate real verification establishes actual state; it is not silently inserted into the visible agent trace.
                 verification_box = Sandbox(task, image_id)
                 try:

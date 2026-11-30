@@ -23,8 +23,11 @@ def export(output, destination, include_unreviewed=False):
     if token_file and Path(token_file).expanduser().is_file():
         secrets.append(Path(token_file).expanduser().read_bytes().strip())
     files=[]
+    complete_cases={p.parent.name for p in (output/"bases").glob("*/base.json")}
     for p in output.rglob("*"):
         rel=p.relative_to(output)
+        if len(rel.parts)>1 and rel.parts[0]=="bases" and rel.parts[1] not in complete_cases:continue
+        if p.name.endswith(".tmp"):continue
         if any(part in {"workspace","__pycache__",".pytest_cache",".git"} for part in rel.parts):continue
         if p.is_symlink():
             raise ValueError("导出中发现符号链接，请单独检查："+str(rel))
@@ -36,6 +39,6 @@ def export(output, destination, include_unreviewed=False):
     for p,rel in files:
         target=destination/rel;target.parent.mkdir(parents=True,exist_ok=True);shutil.copy2(p,target)
     write(destination/"EXPORT.json",{"status":"includes_unreviewed_material" if pending else "all_variants_human_reviewed",
-          "files":len(files),"visible_variants":len(manifests),"unreviewed_variants":len(pending),
+          "files":len(files),"base_records":len(complete_cases),"visible_variants":len(manifests),"unreviewed_variants":len(pending),
           "note":"本快照不包含模型 API Key；人工标签和程序建议分开保存。"})
     return destination

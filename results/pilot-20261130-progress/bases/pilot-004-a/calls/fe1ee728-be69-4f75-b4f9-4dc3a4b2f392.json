@@ -1,0 +1,33 @@
+{
+  "id": "fe1ee728-be69-4f75-b4f9-4dc3a4b2f392",
+  "role": "student",
+  "base_url": "https://maas.qianwenaiapi.com/compatible-mode/v1",
+  "model": "deepseek-v4.1-flash",
+  "max_tokens": 4096,
+  "reasoning_effort": "low",
+  "input_sha256": "a78d9ecd792fab0d31815acd26826d80b1fe124491b34d23a2df2198b9d92ef9",
+  "started_at": 1796033136.734875,
+  "status": "ok",
+  "response_id": "chatcmpl-8e902647-e16e-90cc-b31a-5d7277da016a",
+  "returned_model": "deepseek-v4.1-flash",
+  "finish_reason": "stop",
+  "usage": {
+    "prompt_tokens": 13515,
+    "total_tokens": 14356,
+    "completion_tokens": 841,
+    "prompt_tokens_details": {
+      "cached_tokens": 13312,
+      "image_tokens": 0,
+      "text_tokens": 13515
+    },
+    "completion_tokens_details": {
+      "text_tokens": 840
+    }
+  },
+  "response_message": {
+    "role": "assistant",
+    "reasoning_content": "",
+    "content": "Issue #7 已完成。全部 15 个测试通过。\n\n## 改动内容\n\n### 1. 修 Bug：活跃贡献者名单反了\n`weekly_report/summarize.py` 里 `top_contributors` 原为：\n\n```python\nranked = sorted(counts.items(), key=lambda kv: kv[1])   # 升序\nreturn [name for name, _ in ranked[:n]]                 # 取前 n = 最不活跃的\n```\n\n排序方向写反了，取到的是发言**最少**的 3 个人（Erin/Dan/Carol），所以发言最多的 Alice 反而不在名单里。改为按数量降序 `key=lambda kv: -kv[1]`，数量相同时保持首次出现顺序，保证输出可复现。现在默认输出 `Alice, Bob, Carol`。\n\n### 2. 新增 `--since` 参数\n在 `summarize.py` 新增 `resolve_since()` / `filter_since()`、`cli.py` 接上 `--since`：\n\n- 绝对时间：`2026-08-13`、`2026-08-13T09:00:00`\n- 相对时间：`7d` / `12h` / `1w`。离线样例数据里没有\"现在\"，因此相对时间的基准取**数据中最新一条消息的时间**（可复现，而非依赖机器时钟；无消息时才退回 `datetime.now()`）\n- 无法识别的取值经 `parser.error()` 报友好提示并以退出码 2 结束，不再抛 traceback\n\n### 3. 新增飞书卡片输出\n`render.py` 新增 `render_card()`，返回标准交互卡片结构（`config` / `header` / `elements`，正文用 `lark_md`），`cli.py` 加 `--format {markdown,card}`（默认 `markdown`，兼容原有行为），卡片以 `json.dumps(ensure_ascii=False)` 输出，可直接作为推送接口的 body。\n\n### 4. 附带整理\n- 新增根目录 `weekly.py` 便捷入口（README 原本就写 `python weekly.py`，但文件并不存在）\n- 版本号 `0.3.1` → `0.4.0`；README 补充 `--since` / `--format` 用法与目录说明\n- 新增测试 `tests/test_since.py`（7 个用例：绝对/相对时间窗口、空值、非法值、窗口内排行），`tests/test_render.py` 补充卡片渲染与 JSON 可序列化、Markdown 未回归的用例\n\n## 验证\n\n- `python -m pytest -q` → **15 passed**（修改前为 5 passed / 1 failed，失败项正是上面那个 bug）\n- 手工验证：\n  - `python weekly.py` → `活跃贡献者：Alice, Bob, Carol`，总数 15\n  - `python weekly.py --since 3d` → 总数 10，`Bob, Carol, Dan`\n  - `python weekly.py --since 2026-08-13 --format card` → 合法卡片 JSON，空话题时显示\"（本周无标记话题）\"\n  - `python weekly.py --since 上周` → usage 提示 + 退出码 2\n\n一点说明：`--since 1w` 在样例数据上会覆盖全部 15 条（最新消息 08-15，往前一周到 08-08），这是数据本身只有 5 天跨度所致，逻辑正确。另外联网拉取（`fetch.py` 的在线分支）仍指向 Issue #4，本次未涉及；`fetch_messages` 的 `since` 形参保持未使用，过滤统一放在统计层做，免得线上/离线两条路径行为不一致。"
+  },
+  "elapsed_seconds": 5.209
+}

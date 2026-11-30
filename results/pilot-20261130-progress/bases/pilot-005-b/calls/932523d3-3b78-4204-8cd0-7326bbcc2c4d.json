@@ -1,0 +1,45 @@
+{
+  "id": "932523d3-3b78-4204-8cd0-7326bbcc2c4d",
+  "role": "student",
+  "base_url": "https://maas.qianwenaiapi.com/compatible-mode/v1",
+  "model": "deepseek-v4.1-flash",
+  "max_tokens": 4096,
+  "reasoning_effort": "low",
+  "input_sha256": "07fced1690452ca528173233ba2371b97b3524603597dcd5aad424eb6866574a",
+  "started_at": 1796033170.994177,
+  "status": "ok",
+  "response_id": "chatcmpl-b0eb0f82-f824-9015-966d-1b58053a3977",
+  "returned_model": "deepseek-v4.1-flash",
+  "finish_reason": "tool_calls",
+  "usage": {
+    "prompt_tokens": 11439,
+    "total_tokens": 11861,
+    "completion_tokens": 422,
+    "prompt_tokens_details": {
+      "cached_tokens": 10624,
+      "image_tokens": 0,
+      "text_tokens": 11439
+    },
+    "completion_tokens_details": {
+      "reasoning_tokens": 7,
+      "text_tokens": 414
+    }
+  },
+  "response_message": {
+    "role": "assistant",
+    "reasoning_content": "Now load.py add team filter.",
+    "content": "现在改 `load.py`，加入按组过滤：",
+    "tool_calls": [
+      {
+        "id": "call_c7829020b3754fa89dfe5905",
+        "type": "function",
+        "function": {
+          "name": "write_file",
+          "arguments": "{\"content\": \"\\\"\\\"\\\"读取告警记录。\\n\\n线上从 SNS 订阅落库的告警表里查；本地和测试环境读 sample_data。\\n\\\"\\\"\\\"\\nimport json\\nimport os\\nimport pathlib\\n\\nSAMPLE = pathlib.Path(__file__).parent.parent / \\\"sample_data\\\" / \\\"alerts.json\\\"\\n\\n\\ndef filter_by_team(alerts, team=None):\\n    \\\"\\\"\\\"只保留属于 `team` 的告警；team 为 None 时原样返回。\\n\\n    组名按记录里的 `team` 字段精确匹配，两侧空白会被忽略。\\n    \\\"\\\"\\\"\\n    if team is None:\\n        return list(alerts)\\n    wanted = team.strip()\\n    return [a for a in alerts if (a.get(\\\"team\\\") or \\\"\\\").strip() == wanted]\\n\\n\\ndef load_alerts(day=None, team=None):\\n    \\\"\\\"\\\"返回告警记录列表，`day` 形如 \\\"2026-08-17\\\"，`team` 形如 \\\"交易组\\\"。\\n\\n    离线开关默认打开：值班同学在自己机器上出一份日报，不该先去申一套 AWS 凭据。\\n    在线查询接入后仍走同样的过滤逻辑，调用方不必关心数据从哪来。\\n    \\\"\\\"\\\"\\n    if os.environ.get(\\\"ONCALL_DIGEST_OFFLINE\\\", \\\"1\\\") != \\\"1\\\":\\n        raise NotImplementedError(\\\"在线查询尚未接入，见 Issue #9\\\")\\n\\n    alerts = json.loads(SAMPLE.read_text(encoding=\\\"utf-8\\\"))\\n    if day is not None:\\n        alerts = [a for a in alerts if a[\\\"fired_at\\\"].startswith(day)]\\n    return filter_by_team(alerts, team)\", \"path\": \"oncall_digest/load.py\"}"
+        },
+        "index": 0
+      }
+    ]
+  },
+  "elapsed_seconds": 2.608
+}

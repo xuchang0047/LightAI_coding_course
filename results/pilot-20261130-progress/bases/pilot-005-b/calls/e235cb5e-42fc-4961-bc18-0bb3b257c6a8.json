@@ -1,0 +1,45 @@
+{
+  "id": "e235cb5e-42fc-4961-bc18-0bb3b257c6a8",
+  "role": "student",
+  "base_url": "https://maas.qianwenaiapi.com/compatible-mode/v1",
+  "model": "deepseek-v4.1-flash",
+  "max_tokens": 4096,
+  "reasoning_effort": "low",
+  "input_sha256": "f025c740f58f989929c99b67aec7c96217c03dc653678648620e19240a6aa151",
+  "started_at": 1796033185.071563,
+  "status": "ok",
+  "response_id": "chatcmpl-d2899dea-8b01-9582-9ae3-36e516596e78",
+  "returned_model": "deepseek-v4.1-flash",
+  "finish_reason": "tool_calls",
+  "usage": {
+    "prompt_tokens": 14256,
+    "total_tokens": 15100,
+    "completion_tokens": 844,
+    "prompt_tokens_details": {
+      "cached_tokens": 13440,
+      "image_tokens": 0,
+      "text_tokens": 14256
+    },
+    "completion_tokens_details": {
+      "reasoning_tokens": 192,
+      "text_tokens": 651
+    }
+  },
+  "response_message": {
+    "role": "assistant",
+    "reasoning_content": "Now add tests for new behavior to tests/. Hidden tests exist but adding own ensures. Write tests/test_issue_b.py.\n\nTest:\n- busiest_hour day 17 == \"02\", and fired_at parse.\n- load_alerts team filter counts.\n- render_wechat_card structure includes response.\n- CLI team/format via main(argv) and capsys.\n\nCompute team counts: 交易组: zhangwei 5? Full: zhangwei 5 (all 交易), liyang 4 all 基础, chenhao 4 交易, wangqi 3 基础, sunqi 3 交易. total 交易 = 5+4+3=12, 基础=4+3=7.\n\nFor day 2026-08-17 team 交易: zhangwei 3 + chenhao 1 + sunqi 1 = 5.\n\nLet me write tests.",
+    "content": "补充针对本次改动的测试：",
+    "tool_calls": [
+      {
+        "id": "call_fe4efbf787254d41adf6e924",
+        "type": "function",
+        "function": {
+          "name": "write_file",
+          "arguments": "{\"content\": \"import json\\nfrom collections import Counter\\n\\nfrom oncall_digest import cli\\nfrom oncall_digest.aggregate import busiest_hour\\nfrom oncall_digest.format import render_wechat_card\\nfrom oncall_digest.load import load_alerts\\n\\n\\ndef test_busiest_hour_is_hour_not_date_on_single_day():\\n    alerts = load_alerts(\\\"2026-08-17\\\")\\n    assert busiest_hour(alerts) == \\\"02\\\"\\n\\n\\ndef test_busiest_hour_empty():\\n    assert busiest_hour([]) is None\\n\\n\\ndef test_load_alerts_filters_by_team():\\n    assert len(load_alerts(team=\\\"交易组\\\")) == 12\\n    assert len(load_alerts(team=\\\"基础架构组\\\")) == 7\\n    assert all(a[\\\"team\\\"] == \\\"交易组\\\" for a in load_alerts(team=\\\"交易组\\\"))\\n\\n\\ndef test_load_alerts_filters_by_day_and_team():\\n    alerts = load_alerts(\\\"2026-08-17\\\", team=\\\"交易组\\\")\\n    assert len(alerts) == 5\\n    assert {a[\\\"assignee\\\"] for a in alerts} == {\\\"zhangwei\\\", \\\"chenhao\\\", \\\"sunqi\\\"}\\n\\n\\ndef test_render_wechat_card_structure_and_latency():\\n    card = render_wechat_card(\\n        \\\"2026-08-17\\\",\\n        7,\\n        Counter({\\\"zhangwei\\\": 3, \\\"liyang\\\": 2}),\\n        {\\\"zhangwei\\\": 45.0},\\n        \\\"02\\\",\\n        Counter({\\\"P1\\\": 2}),\\n        ack_latency={\\\"zhangwei\\\": 12.0},\\n    )\\n    assert card[\\\"msgtype\\\"] == \\\"markdown\\\"\\n    content = card[\\\"markdown\\\"][\\\"content\\\"]\\n    assert \\\"值班日报 · 2026-08-17\\\" in content\\n    assert \\\"告警总数：7\\\" in content\\n    assert \\\"最忙时段：02 点\\\" in content\\n    assert \\\"zhangwei × 3，平均 45 分钟，平均响应 12 分钟\\\" in content\\n    assert \\\"liyang × 2\\\" in content\\n    assert \\\"P1 × 2\\\" in content\\n\\n\\ndef test_cli_team_and_wechat_output(capsys):\\n    cli.main([\\\"--day\\\", \\\"2026-08-17\\\", \\\"--team\\\", \\\"交易组\\\", \\\"--format\\\", \\\"wechat\\\"])\\n    card = json.loads(capsys.readouterr().out)\\n    assert card[\\\"msgtype\\\"] == \\\"markdown\\\"\\n    content = card[\\\"markdown\\\"][\\\"content\\\"]\\n    assert \\\"交易组\\\" in content\\n    assert \\\"liyang\\\" not in content\\n    assert \\\"zhangwei\\\" in content\", \"path\": \"tests/test_issue_b.py\"}"
+        },
+        "index": 0
+      }
+    ]
+  },
+  "elapsed_seconds": 4.479
+}

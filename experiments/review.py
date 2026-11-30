@@ -14,6 +14,8 @@ def serve(output, port=7910):
     output = Path(output).resolve()
     token = secrets.token_urlsafe(32)
     manifests = {read(p)["id"]: p for p in sorted((output/"variants").glob("*/*/manifest.json"))}
+    def current_manifests():
+        return {read(p)["id"]:p for p in sorted((output/"variants").glob("*/*/manifest.json"))}
     esc = lambda v: html.escape(str(v), quote=True)
 
     class Handler(BaseHTTPRequestHandler):
@@ -37,6 +39,7 @@ body{font:16px/1.6 system-ui;margin:32px auto;padding:0 24px;max-width:1440px;co
 </style><body>"""+f'<h1>{esc(title)}</h1>'+body+'</body></html>'
 
         def do_GET(self):
+            manifests=current_manifests()
             q = urllib.parse.parse_qs(urllib.parse.urlsplit(self.path).query)
             key = q.get("id", [""])[0]
             if not key:
@@ -77,6 +80,7 @@ body{font:16px/1.6 system-ui;margin:32px auto;padding:0 24px;max-width:1440px;co
             self.send(self.page(key, body))
 
         def do_POST(self):
+            manifests=current_manifests()
             if self.path != "/save":
                 return self.send("没有该接口",404)
             length = int(self.headers.get("Content-Length", "0"))

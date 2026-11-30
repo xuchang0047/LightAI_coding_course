@@ -1,5 +1,6 @@
 """Same visible records and criteria for each method; completed predictions are resumable."""
 import importlib.util
+from concurrent.futures import ThreadPoolExecutor, wait, FIRST_COMPLETED
 import json
 from pathlib import Path
 import random
@@ -71,37 +72,40 @@ def predict(method, records, model, calls_dir):
     if not isinstance(answer, dict) or set(answer) != set(criteria):
         raise ValueError("评分 JSON 的标准集合不匹配")
     for k, v in answer.items():
+        error=None
         if not isinstance(v, dict) or v.get("label") not in LABELS:
-            raise ValueError("评分返回了无效标签")
-        refs = v.get("evidence", [])
-        if not isinstance(refs, list) or any(not isinstance(ref, str) or ref not in ids for ref in refs):
-            raise ValueError("评分引用了不存在的事件")
-        if method != "direct_llm" and v["label"] in {"pass", "fail"} and not refs:
-            raise ValueError("明确评分缺少引用")
-        conf = v.get("confidence", 0)
-        if not isinstance(conf, (int, float)) or not 0 <= conf <= 1:
-            raise ValueError("confidence 超出范围")
+            error="评分返回了无效标签"
+        else:
+            refs=v.get("evidence",[]);conf=v.get("confidence",0)
+            if not isinstance(refs,list) or any(not isinstance(ref,str) or ref not in ids for ref in refs):
+                error="评分引用了不存在的事件"
+            elif method!="direct_llm" and v["label"] in {"pass","fail"} and not refs:
+                error="明确评分缺少引用"
+            elif isinstance(conf,bool) or not isinstance(conf,(int,float)) or not 0<=conf<=1:
+                error="confidence 超出范围"
+        if error:
+            # Preserve valid answers to the other criteria in the same API response.
+            answer[k]={"label":"invalid","evidence":[],"reason":error,"confidence":0.0}
     if hybrid:
         for k in ("test_after_last_change", "final_tests_pass"):
             answer[k] = {**program[k], "confidence": 1.0, "source": "deterministic_check"}
     return answer, [meta["id"]]
 
 
-def evaluate(output, methods=METHODS, judge_id="primary", limit=None):
+def evaluate(output, methods=METHODS, judge_id="primary", limit=None, workers=1):
     if not judge_id or any(c not in "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789-_" for c in judge_id):
         raise ValueError("judge-id 只允许字母、数字、短横线和下划线")
     output = Path(output)
+    if not 1<=workers<=8:
+        raise ValueError("workers 必须在 1～8 之间")
     model = Model("judge") if any(m != "original_rules" for m in methods) else None
     jobs = [(p, m) for p in sorted((output/"variants").glob("*/*/manifest.json")) for m in methods]
     # Fixed random order avoids always running the proposed method at a different time of day.
     random.Random(20261130).shuffle(jobs)
     implementation = digest({p.name: p.read_text() for p in [Path(__file__), Path(__file__).with_name("evidence.py")]})
-    completed = 0
+    pending=[]
     for manifest_path, method in jobs:
         manifest = read(manifest_path)
-        records = events(manifest_path.parent/"visible.jsonl")
-        if digest(records) != manifest["trace_sha256"]:
-            raise ValueError("可见记录校验失败")
         destination = output/"predictions"/judge_id/manifest["group_id"]/manifest["variant"]/(method+".json")
         config = model.public() if model and method != "original_rules" else {"implementation": "original_course_rules"}
         key = digest({"trace": manifest["trace_sha256"], "criteria": CRITERIA, "method": method, "model": config, "code": implementation})
@@ -111,15 +115,23 @@ def evaluate(output, methods=METHODS, judge_id="primary", limit=None):
                 raise ValueError("已有预测与当前配置不同，请使用新的 judge-id，保留历史结果。")
             if old["status"] in {"ok", "invalid_response"}:
                 continue
-        if limit is not None and completed >= limit:
+        if limit is not None and len(pending) >= limit:
             break
+        pending.append((manifest_path,method,manifest,destination,config,key))
+
+    def run_job(job):
+        manifest_path,method,manifest,destination,config,key=job
+        records=events(manifest_path.parent/"visible.jsonl")
+        if digest(records)!=manifest["trace_sha256"]:
+            raise ValueError("可见记录校验失败")
         start = time.monotonic()
         out = {"schema_version": SCHEMA, "group_id": manifest["group_id"], "variant": manifest["variant"],
                "judge_id": judge_id, "method": method, "trace_sha256": manifest["trace_sha256"],
                "cache_key": key, "model": config, "created_at": time.time()}
         try:
             answer, calls = predict(method, records, model, output/"judge-calls"/judge_id/method)
-            out.update(status="ok", predictions=answer, api_call_ids=calls)
+            out.update(status="invalid_response" if any(v["label"]=="invalid" for v in answer.values()) else "ok",
+                       predictions=answer, api_call_ids=calls)
         except ValueError as exc:
             # Malformed answers are model outcomes, not abstentions, and must not disappear from the denominator.
             answer = {k:{"label":"invalid","evidence":[],"reason":str(exc),"confidence":0.0} for k in CRITERIA}
@@ -133,8 +145,27 @@ def evaluate(output, methods=METHODS, judge_id="primary", limit=None):
             out.update(status="error", error_type=type(exc).__name__, error=str(exc))
         out["elapsed_seconds"] = round(time.monotonic()-start, 3)
         write(destination, out)
-        completed += 1
         print(judge_id, manifest["group_id"], manifest["variant"], method, out["status"], flush=True)
         if out["status"] == "error":
             # Do not burn through an entire cohort when key/endpoint/response formatting is wrong.
             raise RuntimeError("评分未完成；已保存调用与错误，修正后可重新运行同一命令。")
+    if workers==1:
+        for job in pending:run_job(job)
+        return
+    # Keep only a bounded set in flight. A service error stops scheduling new requests.
+    pool=ThreadPoolExecutor(max_workers=workers)
+    iterator=iter(pending)
+    active=set()
+    try:
+        for _ in range(workers):
+            job=next(iterator,None)
+            if job is not None:active.add(pool.submit(run_job,job))
+        while active:
+            finished,active=wait(active,return_when=FIRST_COMPLETED)
+            for future in finished:future.result()
+            for _ in finished:
+                job=next(iterator,None)
+                if job is not None:active.add(pool.submit(run_job,job))
+    finally:
+        for future in active:future.cancel()
+        pool.shutdown(wait=True,cancel_futures=True)

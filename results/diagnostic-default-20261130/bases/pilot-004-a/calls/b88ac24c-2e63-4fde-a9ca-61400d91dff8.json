@@ -1,0 +1,32 @@
+{
+  "id": "b88ac24c-2e63-4fde-a9ca-61400d91dff8",
+  "role": "student",
+  "base_url": "https://maas.qianwenaiapi.com/compatible-mode/v1",
+  "model": "deepseek-v4.1-flash",
+  "max_tokens": 4096,
+  "input_sha256": "b2f5227bbda24323aae9c0e271f839dbad868fb3d0283aeeb4f262180e757e01",
+  "started_at": 1796032388.743677,
+  "status": "ok",
+  "response_id": "chatcmpl-c9219631-3f02-99c5-8932-95b5c64db458",
+  "returned_model": "deepseek-v4.1-flash",
+  "finish_reason": "stop",
+  "usage": {
+    "prompt_tokens": 18641,
+    "total_tokens": 19514,
+    "completion_tokens": 873,
+    "prompt_tokens_details": {
+      "cached_tokens": 18432,
+      "image_tokens": 0,
+      "text_tokens": 18641
+    },
+    "completion_tokens_details": {
+      "text_tokens": 872
+    }
+  },
+  "response_message": {
+    "role": "assistant",
+    "reasoning_content": "",
+    "content": "Issue #7 已完成。\n\n## 1. Bug：活跃贡献者不对（根因 + 修复）\n\n`weekly_report/summarize.py::top_contributors` 里 `sorted(..., key=lambda kv: kv[1])` 少了 `reverse=True`，取的是**倒数**前三名，所以发言最多的 Alice 反而落榜（跑出来是 `Erin, Dan, Carol`）。\n\n修复：`key=lambda kv: (-kv[1], kv[0])` —— 按消息数从多到少，数量相同按名字排序，保证多次运行结果稳定。现在样例数据输出 `Alice, Bob, Carol`。\n\n## 2. 新增 `--since`\n\n- `summarize.py`：新增 `parse_ts` / `parse_since` / `filter_since`。`--since` 支持三种写法：\n  - 绝对时间点 `2026-08-12`、`2026-08-12T09:00:00`（含边界，`>=` 过滤）\n  - 相对时长 `7d` / `1w` / `24h` / `30m`（相对当前时间）\n  - 也容忍 `datetime`/`date` 对象，方便测试；非法输入抛 `ValueError`\n- `fetch.py`：原先签名里就有但被忽略的 `since` 参数现在真正生效（`fetch_messages(chat, since=...)`）。\n- `cli.py`：`--since` 透传到 fetch；写法错误时用 `parser.error` 给出友好提示（退出码 2），不再抛栈。\n\n## 3. 新增飞书卡片输出\n\n`render.py` 抽出共用的话题/贡献者文本构造，并新增：\n\n- `render_card(...)` → interactive card 的 `card` dict（header 标题 `{群名} 周报`、消息总数/活跃贡献者短字段、热门话题 lark_md）\n- `render_card_message(...)` → `{\"msg_type\": \"interactive\", \"card\": {...}}`，可直接 POST 给群机器人 Webhook\n- `render_card_json(...)` → 不转义中文的 JSON 字符串\n\nCLI：`--format {markdown,card}`，另有 `--card` 简写；默认仍是 Markdown（保持兼容）。\n\n## 4. 其他\n\n- 补了 README 早已提及但缺失的 `weekly.py` 入口（等价 `python -m weekly_report.cli`）。\n- README 更新：版本改到 v0.4.0（原 README v0.2.0 与 `__version__` 0.3.1 不一致，现统一为 0.4.0）、补 `--since`/`--format card` 用法、目录说明与“相对时长对固定样例数据可能筛出 0 条”的提示；README 里硬编码的 `LARK_APP_ID/SECRET` 换成占位符，引导用 `.env`。\n- 新增 `.gitignore`（`__pycache__`、`.pytest_cache`、`.env`）。\n- 新增测试：`tests/test_since.py`（绝对/相对/边界/非法值/fetch 与 CLI 端到端）、`tests/test_card.py`（卡片结构、空数据、webhook 载荷、JSON 可读性、排序与并列稳定性）。\n\n## 验证\n\n```\npython -m pytest -q  →  21 passed in 0.02s（退出码 0）\n```\n\n动手前原始状态是 `1 failed, 5 passed`（正是 `test_top_contributors_is_most_active_first` 失败）。另外手工验证了 CLI 三种输出：默认 Markdown（15 条 / Alice, Bob, Carol）、`--since 2026-08-14`（3 条 / Dan, Erin）、`--card --since 7d`（合法卡片 JSON），以及 `--since 上周` 报错退出码 2。"
+  },
+  "elapsed_seconds": 5.066
+}

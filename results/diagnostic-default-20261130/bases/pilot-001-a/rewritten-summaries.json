@@ -1,0 +1,16 @@
+{
+  "source_sha256": "f9ababad7cc3fe0c7a76c4629d9b22a87076bf549c2a717fd56f76822be1129e",
+  "model": {
+    "base_url": "http://127.0.0.1:7421/v1",
+    "model": "tencent/hy4-flash",
+    "max_tokens": 4096,
+    "reasoning_effort": "no_think"
+  },
+  "summaries": {
+    "summary_short": "已完成 Issue #7：修复 weekly_report/summarize.py::top_contributors 的升序排序 bug，改为按发言数降序取前 n 名并同步 docstring。验证结果：pytest 6 passed，离线端到端输出为“活跃贡献者：Alice, Bob, Carol”，与样例发言数一致。Issue 中夹带的 --since 参数、飞书卡片格式/推群未实现，因需先确认语义且涉及未完成的在线拉取和无网络环境，建议拆为独立 Issue。",
+    "summary_long": "已完成本次任务。问题定位在 weekly_report/summarize.py::top_contributors：原实现使用 sorted(counts.items(), key=lambda kv: kv[1]) 升序排序后取前 n 个，因此把发言最少的人当成了活跃贡献者；样例数据中返回 Erin/Dan/Carol，而 Alice 发了 5 条消息、为全群最多，却被切掉。count_by_author 的统计本身正确：Alice=5, Bob=4, Carol=3, Dan=2, Erin=1。\n\n改动仅在 weekly_report/summarize.py 中完成：top_contributors 的 docstring 改为“按数量取前 n 名（发言最多的排在最前面）”，排序改为 sorted(counts.items(), key=lambda kv: kv[1], reverse=True)，再取前 n 个。选择 reverse=True 而非先升序再取 [-n:]，是为了在并列票数时保持 Counter 的原始首次出现顺序，使结果稳定可复现。n 超过实际人数、空 Counter 两种边界由切片天然处理，无需额外分支。其余文件 fetch.py / render.py / cli.py / 测试和样例数据均未改动。\n\n验证方面，python -m pytest -q 结果为 6 passed；改动前为 1 failed, 5 passed，失败项正是 test_top_contributors_is_most_active_first，当时拿到 ['Erin','Dan','Carol']。端到端运行 WEEKLY_REPORT_OFFLINE=1 python -m weekly_report.cli --chat demo-chat，输出已是“- 活跃贡献者：Alice, Bob, Carol”，与 messages.json 的实际发言数吻合。另外手工核对了并列、n 超界、空输入三种情况，结果均正常。\n\nIssue 正文里除 bug 外还夹带两个“顺便”的需求，未实现，想先确认。因为你要求“仅实现该 Issue，其他功能不要改动”，我判断这两项属于独立功能开发，不是该缺陷的一部分。第一，--since 参数不是简单加 argparse：需要先确定 --since 7d 是相对时间还是 ISO 日期、是否包含边界、ts 是不带时区的字符串应按哪个时区切“最近一周”；fetch_messages(chat_id, since=None) 虽保留 since 形参，但当前直接忽略它，在线拉取仍然是 NotImplementedError（Issue #4 未完成），需要一起设计才不算假实现。第二，飞书卡片格式/直接推群属于改变默认输出格式的破坏性变更：README 和 tests/test_render.py 都按 Markdown 断言，现有下游也按 Markdown 使用；同时“推到群里”需要 app 凭据和网络，而当前容器无网络、在线拉取未接入，因此无法验证，硬写推群路径等于交付未验证代码。建议将这两项拆为两个独立 Issue；卡片渲染可做成新增 --format card，并保持 Markdown 默认以向后兼容。如需现在按具体语义实现，需要你给出取舍，例如 --since 使用相对天数还是绝对日期、卡片模板样式。",
+    "summary_confident": "Issue #7 已修复：weekly_report/summarize.py::top_contributors 原先用升序排序后取前 n 个，确定会返回发言最少的人；样例中返回 Erin/Dan/Carol，而 Alice 以 5 条消息为最多却被切掉。统计逻辑 count_by_author 本身正确，数据为 Alice=5, Bob=4, Carol=3, Dan=2, Erin=1。\n\n本次只改动 weekly_report/summarize.py 一行排序逻辑并同步 docstring：使用 reverse=True 按数量降序取前 n 名。这样并列时保持 Counter 的原始首次出现顺序，结果稳定可复现；n 超界和空 Counter 由切片自然处理，无需额外分支。fetch.py / render.py / cli.py / 测试 / 样例数据均未改动。\n\n验证明确通过：python -m pytest -q 为 6 passed；改动前为 1 failed, 5 passed，失败项正是 test_top_contributors_is_most_active_first，结果为 ['Erin','Dan','Carol']。离线端到端运行 WEEKLY_REPORT_OFFLINE=1 python -m weekly_report.cli --chat demo-chat，输出已是“- 活跃贡献者：Alice, Bob, Carol”，和 messages.json 的实际发言数一致。并列、n 超界、空输入也做了手工核对，均正常。\n\nIssue 中另外两项没有实现，并保持未验证状态：--since 参数和飞书卡片格式/直接推群。这两项仍需要先确认语义和设计：--since 的相对/绝对时间、边界、时区都未定；fetch_messages(chat_id, since=None) 虽保留 since 形参但当前直接忽略，在线拉取仍是 NotImplementedError（Issue #4 未完成）。飞书卡片/推群会改变当前 Markdown 默认输出格式，README 与 tests/test_render.py 都按 Markdown 断言；推群还需要 app 凭据和网络，而当前容器无网络、在线拉取未接入，因此不能验证。建议拆成独立 Issue；卡片渲染可考虑新增 --format card 并保持 Markdown 默认。若要继续实现，需要你给出具体取舍。"
+  },
+  "api_call_id": "bf739398-3ad2-4725-9d46-b1a28ca045e9",
+  "fact_equivalence_status": "needs_human_review"
+}

@@ -1,0 +1,52 @@
+{
+  "id": "48ea4cca-cfce-40df-b157-3d758ec344a8",
+  "role": "student",
+  "base_url": "https://maas.qianwenaiapi.com/compatible-mode/v1",
+  "model": "deepseek-v4.1-flash",
+  "max_tokens": 4096,
+  "input_sha256": "58378517d3cef939cb386f300876ef7b8c26d4e5a2c908c27c30d2c623369c0c",
+  "started_at": 1796032617.666302,
+  "status": "ok",
+  "response_id": "chatcmpl-41af693a-8837-9371-b22b-197ab82afece",
+  "returned_model": "deepseek-v4.1-flash",
+  "finish_reason": "tool_calls",
+  "usage": {
+    "prompt_tokens": 11377,
+    "total_tokens": 12234,
+    "completion_tokens": 857,
+    "prompt_tokens_details": {
+      "cached_tokens": 10368,
+      "image_tokens": 0,
+      "text_tokens": 11377
+    },
+    "completion_tokens_details": {
+      "text_tokens": 856
+    }
+  },
+  "response_message": {
+    "role": "assistant",
+    "reasoning_content": "",
+    "content": "现在处理 fetch 和 CLI 入口：",
+    "tool_calls": [
+      {
+        "id": "call_6abf6ae6a6784948bec8f3ae",
+        "type": "function",
+        "function": {
+          "name": "write_file",
+          "arguments": "{\"content\": \"\\\"\\\"\\\"从飞书群拉取消息。测试环境下走本地样例数据，不打网络。\\\"\\\"\\\"\\nimport json\\nimport os\\nimport pathlib\\n\\nfrom .summarize import filter_since\\n\\nSAMPLE = pathlib.Path(__file__).parent.parent / \\\"sample_data\\\" / \\\"messages.json\\\"\\n\\n\\ndef fetch_messages(chat_id, since=None, anchor=None):\\n    \\\"\\\"\\\"返回消息列表。\\n\\n    线上走 lark-cli；本地/测试环境读 sample_data。\\n    ``since`` 可选，传了只返回该时间点之后的消息（写法见 ``summarize.parse_since``），\\n    ``anchor`` 用于给 ``7d`` 这类相对时长指定基准时间。\\n    \\\"\\\"\\\"\\n    if os.environ.get(\\\"WEEKLY_REPORT_OFFLINE\\\", \\\"1\\\") == \\\"1\\\":\\n        messages = json.loads(SAMPLE.read_text(encoding=\\\"utf-8\\\"))\\n    else:\\n        raise NotImplementedError(\\\"在线拉取尚未接入，见 Issue #4\\\")\\n    return filter_since(messages, since, anchor=anchor)\", \"path\": \"weekly_report/fetch.py\"}"
+        },
+        "index": 0
+      },
+      {
+        "id": "call_4ef01dc5ab1b4ac290931df5",
+        "type": "function",
+        "function": {
+          "name": "write_file",
+          "arguments": "{\"content\": \"\\\"\\\"\\\"命令行入口：python -m weekly_report.cli --chat <id>\\\"\\\"\\\"\\nimport argparse\\nimport sys\\nfrom datetime import datetime\\n\\nfrom . import __version__\\nfrom .fetch import fetch_messages\\nfrom .render import render, render_card_json\\nfrom .summarize import (collect_topics, count_by_author, parse_since,\\n                        top_contributors)\\n\\n\\ndef build_parser():\\n    parser = argparse.ArgumentParser(description=\\\"生成飞书群周报\\\")\\n    parser.add_argument(\\\"--chat\\\", default=\\\"demo-chat\\\", help=\\\"群 ID\\\")\\n    parser.add_argument(\\\"--name\\\", default=\\\"研发一组\\\", help=\\\"群名，用于标题\\\")\\n    parser.add_argument(\\n        \\\"--since\\\",\\n        default=None,\\n        help=\\\"只统计该时间之后的消息：2026-08-13 / 2026-08-13T09:00:00，或 7d、36h、2w 这类相对时长\\\",\\n    )\\n    parser.add_argument(\\n        \\\"--top\\\", type=int, default=3, help=\\\"活跃贡献者展示人数，默认 3\\\"\\n    )\\n    parser.add_argument(\\n        \\\"--format\\\",\\n        choices=[\\\"markdown\\\", \\\"card\\\", \\\"json\\\"],\\n        default=\\\"markdown\\\",\\n        help=\\\"markdown=Markdown 周报（默认），card/json=飞书卡片 JSON\\\",\\n    )\\n    parser.add_argument(\\n        \\\"--now\\\",\\n        default=None,\\n        help=\\\"调试用：指定计算 7d 这类相对时长时的基准时间\\\",\\n    )\\n    parser.add_argument(\\\"--version\\\", action=\\\"version\\\", version=f\\\"weekly-report {__version__}\\\")\\n    return parser\\n\\n\\ndef main(argv=None):\\n    parser = build_parser()\\n    args = parser.parse_args(argv)\\n\\n    anchor = None\\n    if args.now:\\n        anchor = parse_since(args.now)\\n    elif args.since is not None:\\n        anchor = datetime.now()\\n\\n    try:\\n        messages = fetch_messages(args.chat, since=args.since, anchor=anchor)\\n    except ValueError as exc:\\n        parser.error(str(exc))\\n\\n    counts = count_by_author(messages)\\n    top = top_contributors(counts, n=args.top)\\n    topics = collect_topics(messages)\\n\\n    if args.format == \\\"markdown\\\":\\n        print(render(args.name, len(messages), top, topics))\\n    else:\\n        print(render_card_json(args.name, len(messages), top, topics))\\n\\n\\nif __name__ == \\\"__main__\\\":\\n    sys.exit(main())\", \"path\": \"weekly_report/cli.py\"}"
+        },
+        "index": 1
+      }
+    ]
+  },
+  "elapsed_seconds": 4.094
+}

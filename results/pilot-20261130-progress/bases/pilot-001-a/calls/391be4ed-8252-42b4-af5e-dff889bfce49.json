@@ -1,0 +1,45 @@
+{
+  "id": "391be4ed-8252-42b4-af5e-dff889bfce49",
+  "role": "student",
+  "base_url": "https://maas.qianwenaiapi.com/compatible-mode/v1",
+  "model": "deepseek-v4.1-flash",
+  "max_tokens": 4096,
+  "reasoning_effort": "low",
+  "input_sha256": "28e139656368bc03c1621a03262a97e064fe4b3d5d5c33dbe066ebfec1393836",
+  "started_at": 1796032708.529522,
+  "status": "ok",
+  "response_id": "chatcmpl-b6741ee3-e07b-9a28-9f21-9e3abce26768",
+  "returned_model": "deepseek-v4.1-flash",
+  "finish_reason": "tool_calls",
+  "usage": {
+    "prompt_tokens": 6122,
+    "total_tokens": 7412,
+    "completion_tokens": 1290,
+    "prompt_tokens_details": {
+      "cached_tokens": 4224,
+      "image_tokens": 0,
+      "text_tokens": 6122
+    },
+    "completion_tokens_details": {
+      "reasoning_tokens": 86,
+      "text_tokens": 1203
+    }
+  },
+  "response_message": {
+    "role": "assistant",
+    "reasoning_content": "Bug confirmed. Now implement.\n\n1. summarize.py: fix top_contributors descending; add filter_since / parse_since.\n2. render.py: keep render; add render_card, render_card_json.\n3. fetch.py: apply since filter.\n4. cli.py: --since, --format.\n5. Add tests for new behavior (test files exist; adding tests is fine).\n\nLet me write summarize.",
+    "content": "Bug confirmed: `top_contributors` sorts ascending. Now implementing all three parts of the issue.",
+    "tool_calls": [
+      {
+        "id": "call_81336f0d62cc4a90a09f6cdd",
+        "type": "function",
+        "function": {
+          "name": "write_file",
+          "arguments": "{\"path\": \"weekly_report/summarize.py\", \"content\": \"\\\"\\\"\\\"把原始消息汇总成周报需要的统计量。\\\"\\\"\\\"\\nimport datetime as _dt\\nimport re\\nfrom collections import Counter\\n\\n_TS_FORMATS = (\\\"%Y-%m-%dT%H:%M:%S\\\", \\\"%Y-%m-%d %H:%M:%S\\\", \\\"%Y-%m-%dT%H:%M\\\", \\\"%Y-%m-%d\\\")\\n_RELATIVE = re.compile(r\\\"^(\\\\d+)\\\\s*([dwmy])$\\\")\\n\\n\\ndef count_by_author(messages):\\n    \\\"\\\"\\\"每个人发了多少条消息。\\\"\\\"\\\"\\n    return Counter(m[\\\"sender\\\"] for m in messages)\\n\\n\\ndef count_words(messages):\\n    \\\"\\\"\\\"每个人一共写了多少字（粗略按空白切分）。\\\"\\\"\\\"\\n    out = Counter()\\n    for m in messages:\\n        out[m[\\\"sender\\\"]] += len(m[\\\"text\\\"].split())\\n    return out\\n\\n\\ndef top_contributors(counts, n=3):\\n    \\\"\\\"\\\"按数量取前 n 名，发言最多的排在最前面。\\n\\n    数量相同时按作者在 ``counts`` 中的出现顺序排列（Counter 保序），\\n    因此结果稳定可复现。\\n    \\\"\\\"\\\"\\n    ranked = sorted(counts.items(), key=lambda kv: kv[1], reverse=True)\\n    return [name for name, _ in ranked[:n]]\\n\\n\\ndef collect_topics(messages):\\n    \\\"\\\"\\\"抽出被 # 标记的话题。\\\"\\\"\\\"\\n    topics = Counter()\\n    for m in messages:\\n        for token in m[\\\"text\\\"].split():\\n            if token.startswith(\\\"#\\\") and len(token) > 1:\\n                topics[token[1:]] += 1\\n    return topics\\n\\n\\ndef parse_ts(value):\\n    \\\"\\\"\\\"把消息里的时间戳字符串解析成 ``datetime``。\\n\\n    无法解析时返回 ``None``（调用方自行决定要不要保留这条消息）。\\n    \\\"\\\"\\\"\\n    if isinstance(value, _dt.datetime):\\n        return value\\n    if isinstance(value, _dt.date):\\n        return _dt.datetime(value.year, value.month, value.day)\\n    if not isinstance(value, str):\\n        return None\\n    text = value.strip()\\n    if not text:\\n        return None\\n    # 兼容 \\\"Z\\\" 结尾和带时区偏移的 ISO 时间，统一按本地 naive 时间比较。\\n    if text.endswith(\\\"Z\\\"):\\n        text = text[:-1]\\n    try:\\n        return _dt.datetime.fromisoformat(text)\\n    except ValueError:\\n        pass\\n    for fmt in _TS_FORMATS:\\n        try:\\n            return _dt.datetime.strptime(text, fmt)\\n        except ValueError:\\n            continue\\n    return None\\n\\n\\ndef parse_since(since, now=None):\\n    \\\"\\\"\\\"把 ``--since`` 的取值解析成 ``datetime``。\\n\\n    支持三种写法：\\n\\n    * 绝对时间：``2026-08-13``、``2026-08-13T09:00:00``\\n    * ``datetime`` / ``date`` 对象\\n    * 相对时间：``7d``（天）、``1w``（周）、``2h``（小时）、``30m``（分钟）\\n\\n    相对时间以 ``now``（默认当前时间）为基准往回推。\\n    \\\"\\\"\\\"\\n    if since is None:\\n        return None\\n    if isinstance(since, _dt.datetime):\\n        return since\\n    if isinstance(since, _dt.date):\\n        return _dt.datetime(since.year, since.month, since.day)\\n    if not isinstance(since, str):\\n        raise ValueError(f\\\"无法解析 --since: {since!r}\\\")\\n\\n    text = since.strip()\\n    if not text:\\n        return None\\n\\n    base = now or _dt.datetime.now()\\n    if isinstance(base, _dt.date) and not isinstance(base, _dt.datetime):\\n        base = _dt.datetime(base.year, base.month, base.day)\\n\\n    match = _RELATIVE.match(text)\\n    if match:\\n        amount = int(match.group(1))\\n        unit = match.group(2)\\n        if unit == \\\"d\\\":\\n            return base - _dt.timedelta(days=amount)\\n        if unit == \\\"w\\\":\\n            return base - _dt.timedelta(weeks=amount)\\n        if unit == \\\"h\\\":\\n            return base - _dt.timedelta(hours=amount)\\n        # unit == \\\"m\\\"\\n        return base - _dt.timedelta(minutes=amount)\\n\\n    parsed = parse_ts(text)\\n    if parsed is None:\\n        raise ValueError(\\n            f\\\"无法解析 --since: {since!r}（可用 2026-08-13 / 7d / 1w 等写法）\\\"\\n        )\\n    return parsed\\n\\n\\ndef filter_since(messages, since, now=None):\\n    \\\"\\\"\\\"只保留 ``ts`` 不早于 ``since`` 的消息。\\n\\n    ``since`` 为 ``None`` 时原样返回。没有 ``ts`` 字段（或时间无法解析）\\n    的消息会被保留，避免因为格式问题悄悄丢数据。\\n    \\\"\\\"\\\"\\n    cutoff = parse_since(since, now=now)\\n    if cutoff is None:\\n        return list(messages)\\n\\n    kept = []\\n    for m in messages:\\n        ts = parse_ts(m.get(\\\"ts\\\")) if isinstance(m, dict) else None\\n        if ts is None or ts >= cutoff:\\n            kept.append(m)\\n    return kept\"}"
+        },
+        "index": 0
+      }
+    ]
+  },
+  "elapsed_seconds": 6.349
+}

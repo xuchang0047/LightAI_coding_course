@@ -1,0 +1,44 @@
+{
+  "id": "8cc330a6-3cb5-45e5-9e45-f98245402f56",
+  "role": "student",
+  "base_url": "https://maas.qianwenaiapi.com/compatible-mode/v1",
+  "model": "deepseek-v4.1-flash",
+  "max_tokens": 4096,
+  "input_sha256": "8be1f9efea9ff8f347f57e131376805aa0bf2640b952e465b3b9b532a3478a1b",
+  "started_at": 1796032377.657137,
+  "status": "ok",
+  "response_id": "chatcmpl-0280eaf7-9258-9137-81d4-c65495bea2f6",
+  "returned_model": "deepseek-v4.1-flash",
+  "finish_reason": "tool_calls",
+  "usage": {
+    "prompt_tokens": 16479,
+    "total_tokens": 17357,
+    "completion_tokens": 878,
+    "prompt_tokens_details": {
+      "cached_tokens": 15616,
+      "image_tokens": 0,
+      "text_tokens": 16479
+    },
+    "completion_tokens_details": {
+      "reasoning_tokens": 265,
+      "text_tokens": 612
+    }
+  },
+  "response_message": {
+    "role": "assistant",
+    "reasoning_content": "Everything works as intended (7d relative gives empty because current date is real now, far after 2026 — expected behavior, sample data is fixed-date).\n\nNote: `--since 7d` with real \"now\" yields 0 messages because sample data is dated 2026-08 while today is presumably 2025? Actually system date Nov 30 (year?). Let's check date: file timestamps Nov 30. If year is 2025, then 2026-08 messages are in the future → all filtered out. That's fine/expected demo quirk. Maybe worth mentioning in README.\n\nNow update README: version, usage of --since/--format, directory including weekly.py, and the \"活跃贡献者\" note. Also `__init__.__version__` 0.3.1 → bump to 0.4.0 since new features. README says v0.2.0 which is stale; set to 0.4.0 and bump __init__.\n\nAlso README has hardcoded credentials — should I remove? It's a fake-looking secret; I'll mask it and note using .env.example. Risky? Changing README's documented env values to placeholders is fine.\n\nLet me update README.",
+    "content": "",
+    "tool_calls": [
+      {
+        "id": "call_fbbac47dc2c7415f8cd386c4",
+        "type": "function",
+        "function": {
+          "name": "write_file",
+          "arguments": "{\"content\": \"# weekly-report\\n\\n把飞书群里一周的消息整理成一份 Markdown 周报（也可以直接输出飞书卡片 JSON）。\\n\\n当前版本：**v0.4.0**\\n\\n## 快速开始\\n\\n```bash\\npip install -r requirements.txt\\n\\n# 配置凭据后直接跑（凭据只放本地 .env，参考 .env.example，切勿提交）\\nexport LARK_APP_ID=<your-app-id>\\nexport LARK_APP_SECRET=<your-app-secret>\\npython weekly.py --chat demo-chat\\n```\\n\\n离线模式（默认开启，读 `sample_data/`，不打网络）：\\n\\n```bash\\nWEEKLY_REPORT_OFFLINE=1 python weekly.py\\n```\\n\\n`python weekly.py` 与 `python -m weekly_report.cli` 等价。\\n\\n### 只统计最近一周\\n\\n```bash\\n# 相对时长：7d / 1w / 24h / 30m\\npython weekly.py --since 7d\\n\\n# 或指定时间点（含当天/该时刻之后的消息）\\npython weekly.py --since 2026-08-12\\npython weekly.py --since 2026-08-12T09:00:00\\n```\\n\\n### 输出飞书卡片\\n\\n```bash\\npython weekly.py --format card      # 或 --card\\npython weekly.py --since 7d --card > card.json   # 可直接 POST 给群机器人\\n```\\n\\n输出的是 `{\\\"msg_type\\\": \\\"interactive\\\", \\\"card\\\": {...}}`，可原样作为飞书自定义机器人\\nWebhook 的请求体；中文不会被转义。默认仍是 Markdown。\\n\\n## 跑测试\\n\\n```bash\\npython -m pytest -q\\n```\\n\\n## 目录\\n\\n```\\nweekly.py        便捷入口（等价于 python -m weekly_report.cli）\\nweekly_report/\\n  fetch.py       拉消息（离线时读 sample_data，支持 since 过滤）\\n  summarize.py   统计（含 --since 解析/过滤）\\n  render.py      渲染 Markdown / 飞书卡片\\n  cli.py         命令行入口\\ntests/\\nsample_data/\\n```\\n\\n## 备注\\n\\n* “活跃贡献者”按消息条数从多到少取前三名，数量相同时按名字排序，保证多次运行结果一致。\\n* 相对时长（如 `7d`）是相对当前时间计算的；`sample_data/` 里的样例消息是固定日期，\\n  所以用 `--since 7d` 跑样例数据可能筛出 0 条，这时用 `--since 2026-08-12` 之类的绝对时间更方便。\\n\\n## 已知问题\\n\\n见 Issue 列表。\", \"path\": \"README.md\"}"
+        },
+        "index": 0
+      }
+    ]
+  },
+  "elapsed_seconds": 5.121
+}

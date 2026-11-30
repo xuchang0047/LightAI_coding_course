@@ -57,13 +57,16 @@ def load_env(path):
 class Model:
     def __init__(self, role):
         self.role = role
-        self.base = os.environ.get(role.upper() + "_BASE_URL", "https://maas.qianwenaiapi.com/compatible-mode/v1").rstrip("/")
-        self.name = os.environ.get(role.upper() + "_MODEL", "deepseek-v4.1-flash")
-        self.key = os.environ.get("DASHSCOPE_API_KEY" if role == "student" else "JUDGE_API_KEY", "")
-        if role=="judge" and not self.key and os.environ.get("JUDGE_TOKEN_FILE"):
+        fallback="JUDGE" if role=="rewriter" else role.upper()
+        self.base = os.environ.get(role.upper()+"_BASE_URL",os.environ.get(fallback+"_BASE_URL", "https://maas.qianwenaiapi.com/compatible-mode/v1")).rstrip("/")
+        self.name = os.environ.get(role.upper()+"_MODEL",os.environ.get(fallback+"_MODEL", "deepseek-v4.1-flash"))
+        self.key = os.environ.get("DASHSCOPE_API_KEY" if role == "student" else role.upper()+"_API_KEY", "")
+        if role=="rewriter" and not self.key:self.key=os.environ.get("JUDGE_API_KEY","")
+        if role in {"judge","rewriter"} and not self.key and os.environ.get("JUDGE_TOKEN_FILE"):
             self.key=Path(os.environ["JUDGE_TOKEN_FILE"]).expanduser().read_text().strip()
         if not self.key:
             raise ValueError("尚未填写 " + ("DASHSCOPE_API_KEY" if role == "student" else "JUDGE_API_KEY"))
+        self.reasoning_effort=os.environ.get(role.upper()+"_REASONING_EFFORT")
         url = urllib.parse.urlsplit(self.base)
         if url.scheme != "https" and not (url.scheme == "http" and url.hostname in {"127.0.0.1", "localhost"}):
             raise ValueError("模型端点必须使用 HTTPS；本机网关可使用 HTTP")
@@ -71,13 +74,15 @@ class Model:
             raise ValueError("Base URL 不可包含凭证、查询参数或 fragment")
 
     def public(self):
-        return {"base_url": self.base, "model": self.name, "max_tokens": 4096}
+        return {"base_url": self.base, "model": self.name, "max_tokens": 4096,
+                **({"reasoning_effort":self.reasoning_effort} if self.reasoning_effort else {})}
 
     def chat(self, messages, directory, tools=None):
         directory = Path(directory)
         directory.mkdir(parents=True, exist_ok=True)
         call_id = str(uuid.uuid4())
         payload = {"model": self.name, "messages": messages, "max_tokens": 4096, "stream": False}
+        if self.reasoning_effort:payload["reasoning_effort"]=self.reasoning_effort
         if tools:
             payload["tools"] = tools
         meta = {"id": call_id, "role": self.role, **self.public(), "input_sha256": digest(payload),
@@ -101,6 +106,9 @@ class Model:
         except urllib.error.HTTPError as exc:
             meta.update(status="error", http_status=exc.code, error_type="HTTPError")
             raise RuntimeError(f"{self.role} 模型调用返回 HTTP {exc.code}，请检查对应 Key、端点、模型权限和余额") from None
+        except (KeyboardInterrupt,SystemExit) as exc:
+            meta.update(status="interrupted",error_type=type(exc).__name__)
+            raise
         except Exception as exc:
             meta.update(status="error", error_type=type(exc).__name__)
             raise

@@ -31,13 +31,14 @@ python3 ai-coding-course/platform/web/serve.py --dev-login --dev-student stu-dev
 
 ## 当前实验进度
 
-原课程已有 A/B/C 三次实际提交和原评分结果。这三次记录不是 20～30 条预实验，也不代表开题实验一、实验二已经完成。新的[实验程序及操作说明](experiments/README.md)已提供，支持独立模拟学员、九种记录版本、五种方法及三项消融、人工复核网页、分组统计和结果导出。正式的千问记录仍待 API Key 配置后采集，人工标签和实验结论尚未取得。
+原课程已有 A/B/C 三次实际提交和原评分结果。这三次记录不是 20～30 条预实验，也不代表开题实验一、实验二已经完成。新的[实验程序及操作说明](experiments/README.md)已提供，支持独立模拟学员、九种记录版本、五种方法及三项消融、人工复核网页、分组统计和结果导出。千问接口已经接通，24 条正式记录正在采集；人工标签和正式实验结论尚未取得。当前状态见[实验进度](docs/实验进度.md)。
 
 模拟学员将使用千问 AI 平台创建的单个 API Key：
 
 ```text
 STUDENT_BASE_URL=https://maas.qianwenaiapi.com/compatible-mode/v1
 STUDENT_MODEL=deepseek-v4.1-flash
+STUDENT_REASONING_EFFORT=low
 DASHSCOPE_API_KEY=在本机配置文件中填写
 ```
 

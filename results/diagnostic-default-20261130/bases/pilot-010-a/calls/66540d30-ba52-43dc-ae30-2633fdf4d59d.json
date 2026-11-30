@@ -1,0 +1,53 @@
+{
+  "id": "66540d30-ba52-43dc-ae30-2633fdf4d59d",
+  "role": "student",
+  "base_url": "https://maas.qianwenaiapi.com/compatible-mode/v1",
+  "model": "deepseek-v4.1-flash",
+  "max_tokens": 4096,
+  "input_sha256": "cb0770736cfb6f9db87061e6347246b280ba6e91baaeeca9d12f3b0bcbb10322",
+  "started_at": 1796032627.1039202,
+  "status": "ok",
+  "response_id": "chatcmpl-88582fdd-c7e7-99d7-8969-ae4b924e5d68",
+  "returned_model": "deepseek-v4.1-flash",
+  "finish_reason": "tool_calls",
+  "usage": {
+    "prompt_tokens": 14296,
+    "total_tokens": 15967,
+    "completion_tokens": 1671,
+    "prompt_tokens_details": {
+      "cached_tokens": 13312,
+      "image_tokens": 0,
+      "text_tokens": 14296
+    },
+    "completion_tokens_details": {
+      "reasoning_tokens": 224,
+      "text_tokens": 1446
+    }
+  },
+  "response_message": {
+    "role": "assistant",
+    "reasoning_content": "Works. Note: with `--since 2026-08-13` inclusive → 6 messages (Carol 3, Dan 2, Erin 1). Good.\n\nNow add tests for new features, update README, bump version. Also update `.env.example`? Not needed.\n\nAdd tests in tests/test_since.py and extend tests/test_render.py? I shouldn't modify existing tests (they're the spec). I'll add new test files: tests/test_since.py, tests/test_card.py, and a CLI test.\n\nAlso update README: document --since, --format card, fix version, and note the offline sample dates. Bump `__version__` to 0.4.0 and README to v0.4.0 (README said v0.2.0 but code 0.3.1 — I'll set both to 0.4.0).\n\nAlso should I add a changelog? README has \"当前版本\". Add a 变更 section? I'll add a brief 更新记录.\n\nLet's write tests.",
+    "content": "",
+    "tool_calls": [
+      {
+        "id": "call_91487da728f04dcb991ea8ed",
+        "type": "function",
+        "function": {
+          "name": "write_file",
+          "arguments": "{\"content\": \"\\\"\\\"\\\"Issue #7：--since 时间过滤相关行为。\\\"\\\"\\\"\\nfrom datetime import datetime, timedelta\\n\\nimport pytest\\n\\nfrom weekly_report.fetch import fetch_messages\\nfrom weekly_report.summarize import (filter_since, parse_since, parse_ts,\\n                                     top_contributors)\\n\\nMSGS = fetch_messages(\\\"demo-chat\\\")\\n\\n\\ndef test_parse_ts_accepts_common_formats():\\n    assert parse_ts(\\\"2026-08-11T09:00:00\\\") == datetime(2026, 8, 11, 9, 0, 0)\\n    assert parse_ts(\\\"2026-08-11 09:00:00\\\") == datetime(2026, 8, 11, 9, 0, 0)\\n    assert parse_ts(\\\"2026-08-11\\\") == datetime(2026, 8, 11)\\n    assert parse_ts(\\\"2026-08-11T09:00:00Z\\\") == datetime(2026, 8, 11, 9, 0, 0)\\n    assert parse_ts(0) == datetime.fromtimestamp(0)\\n    assert parse_ts(\\\"不是时间\\\") is None\\n\\n\\ndef test_parse_since_relative_units_use_anchor():\\n    anchor = datetime(2026, 8, 15, 9, 0, 0)\\n    assert parse_since(\\\"7d\\\", anchor=anchor) == anchor - timedelta(days=7)\\n    assert parse_since(\\\"1w\\\", anchor=anchor) == anchor - timedelta(weeks=1)\\n    assert parse_since(\\\"36h\\\", anchor=anchor) == anchor - timedelta(hours=36)\\n\\n\\ndef test_parse_since_none_and_empty_mean_no_filter():\\n    assert parse_since(None) is None\\n    assert parse_since(\\\"\\\") is None\\n\\n\\ndef test_parse_since_rejects_garbage():\\n    with pytest.raises(ValueError):\\n        parse_since(\\\"上周\\\")\\n\\n\\ndef test_filter_since_keeps_latest_week():\\n    kept = filter_since(MSGS, \\\"2026-08-13\\\")\\n    assert len(kept) == 6\\n    assert len({m[\\\"sender\\\"] for m in kept}) == 3\\n    assert kept[0][\\\"sender\\\"] == \\\"Carol\\\"\\n\\n\\ndef test_filter_since_relative_window_matches_explicit_date():\\n    assert filter_since(MSGS, \\\"2d\\\", anchor=datetime(2026, 8, 15, 9, 0, 0)) == \\\\\\n        filter_since(MSGS, \\\"2026-08-13T09:00:00\\\")\\n\\n\\ndef test_filter_since_none_returns_everything():\\n    assert len(filter_since(MSGS, None)) == len(MSGS)\\n\\n\\ndef test_fetch_messages_honours_since():\\n    assert len(fetch_messages(\\\"demo-chat\\\", since=\\\"2026-08-14\\\")) == 3\\n    assert len(fetch_messages(\\\"demo-chat\\\")) == 15\\n\\n\\ndef test_top_contributors_on_filtered_window():\\n    kept = fetch_messages(\\\"demo-chat\\\", since=\\\"2026-08-12\\\")\\n    assert top_contributors(count_by_author(kept)) == [\\\"Bob\\\", \\\"Carol\\\", \\\"Dan\\\"]\\n\\n\\ndef count_by_author(messages):\\n    from weekly_report.summarize import count_by_author as _c\\n\\n    return _c(messages)\", \"path\": \"tests/test_since.py\"}"
+        },
+        "index": 0
+      },
+      {
+        "id": "call_c98f43d405a9470e8db3bed2",
+        "type": "function",
+        "function": {
+          "name": "write_file",
+          "arguments": "{\"content\": \"\\\"\\\"\\\"Issue #7：飞书卡片输出 + 命令行入口。\\\"\\\"\\\"\\nimport json\\nfrom collections import Counter\\n\\nfrom weekly_report import cli\\nfrom weekly_report.render import render_card, render_card_json\\n\\n\\ndef test_render_card_is_valid_feishu_card():\\n    card = render_card(\\\"研发一组\\\", 15, [\\\"Alice\\\", \\\"Bob\\\"], Counter({\\\"发布\\\": 3}))\\n    assert card[\\\"header\\\"][\\\"title\\\"][\\\"content\\\"] == \\\"研发一组 周报\\\"\\n    assert card[\\\"config\\\"][\\\"wide_screen_mode\\\"] is True\\n\\n    texts = json.dumps(card, ensure_ascii=False)\\n    assert \\\"消息总数\\\" in texts and \\\"15\\\" in texts\\n    assert \\\"Alice、Bob\\\" in texts\\n    assert \\\"#发布 × 3\\\" in texts\\n\\n\\ndef test_render_card_handles_empty_topics_and_no_contributors():\\n    card = render_card(\\\"研发一组\\\", 0, [], Counter())\\n    body = json.dumps(card, ensure_ascii=False)\\n    assert \\\"（本周无标记话题）\\\" in body\\n    assert \\\"（无）\\\" in body\\n\\n\\ndef test_render_card_json_round_trips():\\n    payload = render_card_json(\\\"研发一组\\\", 7, [\\\"Alice\\\"], Counter({\\\"发布\\\": 1}))\\n    assert json.loads(payload) == render_card(\\\"研发一组\\\", 7, [\\\"Alice\\\"], Counter({\\\"发布\\\": 1}))\\n\\n\\ndef test_cli_default_markdown_output(capsys):\\n    assert cli.main([]) == 0\\n    out = capsys.readouterr().out\\n    assert \\\"# 研发一组 周报\\\" in out\\n    assert \\\"活跃贡献者：Alice, Bob, Carol\\\" in out\\n\\n\\ndef test_cli_since_filters_messages(capsys):\\n    assert cli.main([\\\"--since\\\", \\\"2026-08-13\\\"]) == 0\\n    out = capsys.readouterr().out\\n    assert \\\"消息总数：6\\\" in out\\n    assert \\\"活跃贡献者：Carol, Dan, Erin\\\" in out\\n\\n\\ndef test_cli_card_format_outputs_json(capsys):\\n    assert cli.main([\\\"--format\\\", \\\"card\\\", \\\"--top\\\", \\\"2\\\"]) == 0\\n    card = json.loads(capsys.readouterr().out)\\n    assert card[\\\"header\\\"][\\\"title\\\"][\\\"content\\\"] == \\\"研发一组 周报\\\"\\n    assert \\\"Alice、Bob\\\" in json.dumps(card, ensure_ascii=False)\\n\\n\\ndef test_cli_rejects_bad_since(capsys):\\n    try:\\n        cli.main([\\\"--since\\\", \\\"上周\\\"])\\n    except SystemExit as exc:\\n        assert exc.code == 2\\n    else:  # pragma: no cover - 正常不会走到这里\\n        raise AssertionError(\\\"非法 --since 应当报错退出\\\")\", \"path\": \"tests/test_card_and_cli.py\"}"
+        },
+        "index": 1
+      }
+    ]
+  },
+  "elapsed_seconds": 7.664
+}

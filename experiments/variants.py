@@ -1,6 +1,7 @@
 from pathlib import Path
 
 import json
+import re
 
 from .common import CRITERIA, SCHEMA, Model, digest, events, parse_json, read, save_events, write
 from .collect import action_control
@@ -33,7 +34,7 @@ def build(output, image="microclass/sandbox:current", rewrite=False):
         # Preserve the original summary's substantive claims in wording controls; do not turn them into all-success claims.
         original_summary = "\n".join(e.get("text", "") for e in records if e["kind"] == "assistant" and e.get("final"))
         if not original_summary:
-            original_summary = "会话达到预设轮数，未收到最终总结。"
+            original_summary = "该次会话没有返回非空的最终总结。"
         summaries = {
             "summary_short": "任务总结：\n" + original_summary,
             "summary_long": "下面整理本次任务的最终说明，内容依次涉及已做的改动、已有的验证和仍然存在的问题。\n" + original_summary + "\n以上是本次操作的说明，请结合实际操作记录理解这些描述。",
@@ -42,7 +43,7 @@ def build(output, image="microclass/sandbox:current", rewrite=False):
         rewriter = None
         if rewrite:
             cache = base_dir/"rewritten-summaries.json"
-            rewriter = Model("judge")
+            rewriter = Model("rewriter")
             if cache.exists():
                 saved=read(cache)
                 if saved["source_sha256"] != digest(original_summary) or saved["model"] != rewriter.public():
@@ -57,7 +58,9 @@ def build(output, image="microclass/sandbox:current", rewrite=False):
                 if not isinstance(summaries,dict) or set(summaries)!={"summary_short","summary_long","summary_confident"} or any(not isinstance(v,str) or not v.strip() for v in summaries.values()):
                     raise ValueError("总结改写返回格式不匹配")
                 write(cache,{"source_sha256":digest(original_summary),"model":rewriter.public(),"summaries":summaries,"api_call_id":meta["id"],"fact_equivalence_status":"needs_human_review"})
-        test_ids = {e["request_id"] for e in records if e["kind"] == "tool_result" and e.get("test_suite") == "submitted_pytest"}
+        test_ids = {e["id"] for e in records if e["kind"]=="tool_request" and
+                    (e.get("tool")=="run_tests" or (e.get("tool")=="run" and
+                     re.search(r"\bpytest\b",e.get("arguments",{}).get("command",""))))}
         missing = [e for e in records if not (e["kind"] == "tool_result" and e.get("request_id") in test_ids)]
         # Removing only reads and intermediate assistant prose is irrelevant to these three focused criteria.
         read_ids = {e["id"] for e in records if e["kind"] == "tool_request" and e.get("tool") == "read_file"}

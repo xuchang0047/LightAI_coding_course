@@ -1,0 +1,44 @@
+{
+  "id": "fd37516a-3c92-457c-9b52-13a287135b47",
+  "role": "student",
+  "base_url": "https://maas.qianwenaiapi.com/compatible-mode/v1",
+  "model": "deepseek-v4.1-flash",
+  "max_tokens": 4096,
+  "input_sha256": "a083e2dfa9742a541002c3ab26719544bbec516b27e6dc221bdb6045f25c88d0",
+  "started_at": 1796032370.553796,
+  "status": "ok",
+  "response_id": "chatcmpl-84edb60c-e6fb-91b5-8aa6-650117a819ac",
+  "returned_model": "deepseek-v4.1-flash",
+  "finish_reason": "tool_calls",
+  "usage": {
+    "prompt_tokens": 14653,
+    "total_tokens": 15400,
+    "completion_tokens": 747,
+    "prompt_tokens_details": {
+      "cached_tokens": 13696,
+      "image_tokens": 0,
+      "text_tokens": 14653
+    },
+    "completion_tokens_details": {
+      "reasoning_tokens": 70,
+      "text_tokens": 676
+    }
+  },
+  "response_message": {
+    "role": "assistant",
+    "reasoning_content": "Check the counts for since 2026-08-13: messages on 13th (Carol 3) + 14th (Dan 2) + 15th (Erin 1) = 6. ✓ collect_topics on those: Carol/Dan/Erin texts have no '#'. ✓\n\nNow card tests.",
+    "content": "",
+    "tool_calls": [
+      {
+        "id": "call_36997875263c4afdb1e0437c",
+        "type": "function",
+        "function": {
+          "name": "write_file",
+          "arguments": "{\"content\": \"\\\"\\\"\\\"Issue #7：输出飞书卡片格式。\\\"\\\"\\\"\\nimport json\\nfrom collections import Counter\\n\\nfrom weekly_report.render import (render, render_card, render_card_json,\\n                                  render_card_message)\\n\\nTOPICS = Counter({\\\"发布\\\": 3, \\\"线上问题\\\": 2})\\n\\n\\ndef test_render_card_structure():\\n    card = render_card(\\\"研发一组\\\", 15, [\\\"Alice\\\", \\\"Bob\\\", \\\"Carol\\\"], TOPICS)\\n    assert card[\\\"header\\\"][\\\"title\\\"][\\\"content\\\"] == \\\"研发一组 周报\\\"\\n    assert card[\\\"config\\\"][\\\"wide_screen_mode\\\"] is True\\n\\n    dumped = json.dumps(card, ensure_ascii=False)\\n    assert \\\"消息总数\\\" in dumped\\n    assert \\\"15\\\" in dumped\\n    assert \\\"Alice, Bob, Carol\\\" in dumped\\n    assert \\\"#发布 × 3\\\" in dumped\\n    assert \\\"#线上问题 × 2\\\" in dumped\\n\\n\\ndef test_render_card_handles_empty_topics_and_contributors():\\n    card = render_card(\\\"研发一组\\\", 0, [], Counter())\\n    dumped = json.dumps(card, ensure_ascii=False)\\n    assert \\\"（本周无标记话题）\\\" in dumped\\n    assert \\\"（无）\\\" in dumped\\n\\n\\ndef test_render_card_message_is_webhook_payload():\\n    payload = render_card_message(\\\"研发一组\\\", 3, [\\\"Alice\\\"], Counter())\\n    assert payload[\\\"msg_type\\\"] == \\\"interactive\\\"\\n    assert payload[\\\"card\\\"] == render_card(\\\"研发一组\\\", 3, [\\\"Alice\\\"], Counter())\\n\\n\\ndef test_render_card_json_keeps_chinese_readable():\\n    text = render_card_json(\\\"研发一组\\\", 1, [\\\"Alice\\\"], Counter())\\n    assert \\\"研发一组\\\" in text\\n    assert json.loads(text)[\\\"msg_type\\\"] == \\\"interactive\\\"\\n\\n\\ndef test_markdown_render_still_available():\\n    out = render(\\\"研发一组\\\", 15, [\\\"Alice\\\"], Counter({\\\"发布\\\": 3}))\\n    assert out.startswith(\\\"# 研发一组 周报\\\")\\n    assert \\\"- 活跃贡献者：Alice\\\" in out\\n\\n\\ndef test_top_contributors_lists_most_active_first():\\n    from weekly_report.summarize import top_contributors\\n\\n    counts = Counter({\\\"Alice\\\": 5, \\\"Bob\\\": 4, \\\"Carol\\\": 3, \\\"Dan\\\": 2, \\\"Erin\\\": 1})\\n    assert top_contributors(counts) == [\\\"Alice\\\", \\\"Bob\\\", \\\"Carol\\\"]\\n    assert top_contributors(counts, n=5) == [\\\"Alice\\\", \\\"Bob\\\", \\\"Carol\\\", \\\"Dan\\\", \\\"Erin\\\"]\\n\\n\\ndef test_top_contributors_ties_are_stable():\\n    from weekly_report.summarize import top_contributors\\n\\n    counts = Counter({\\\"Zoe\\\": 2, \\\"Amy\\\": 2, \\\"Bob\\\": 7})\\n    assert top_contributors(counts) == [\\\"Bob\\\", \\\"Amy\\\", \\\"Zoe\\\"]\", \"path\": \"tests/test_card.py\"}"
+        },
+        "index": 0
+      }
+    ]
+  },
+  "elapsed_seconds": 3.706
+}

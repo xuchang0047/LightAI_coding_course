@@ -22,6 +22,7 @@ def main():
             from .evaluate import METHODS
             p.add_argument("--methods",nargs="+",choices=METHODS,default=list(METHODS))
             p.add_argument("--judge-id",default="primary")
+            p.add_argument("--workers",type=int,default=1,help="并行评分请求数（1～8），服务错误时停止调度")
         if name == "review":p.add_argument("--port",type=int,default=7910)
         if name == "report":p.add_argument("--provisional",action="store_true",help="仅作诊断：使用未人工核对的程序建议，不能作为正式结论")
         if name == "export":
@@ -46,7 +47,7 @@ def main():
         build(args.output,args.image,args.rewrite)
     elif args.command == "evaluate":
         from .evaluate import evaluate
-        evaluate(args.output,args.methods,args.judge_id,args.limit)
+        evaluate(args.output,args.methods,args.judge_id,args.limit,args.workers)
     elif args.command == "review":
         from .review import serve
         serve(args.output,args.port)

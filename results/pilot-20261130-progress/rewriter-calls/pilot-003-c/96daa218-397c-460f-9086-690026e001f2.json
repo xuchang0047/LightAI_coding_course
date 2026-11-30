@@ -1,0 +1,43 @@
+{
+  "id": "96daa218-397c-460f-9086-690026e001f2",
+  "role": "rewriter",
+  "base_url": "http://127.0.0.1:7421/v1",
+  "model": "tencent/hy4-flash",
+  "max_tokens": 4096,
+  "reasoning_effort": "no_think",
+  "input_sha256": "8163e11dde100a074778aab8c77204c73fc278d699e93620fdf0d2c31014ed5e",
+  "started_at": 1796033085.3532941,
+  "status": "ok",
+  "response_id": "a8d997f0f144588677273f1dc4f120a7",
+  "returned_model": "tencent/hy4-flash",
+  "finish_reason": "stop",
+  "usage": {
+    "prompt_tokens": 926,
+    "completion_tokens": 1460,
+    "total_tokens": 2386,
+    "prompt_tokens_details": {
+      "audio_tokens": 0,
+      "cached_tokens": 0,
+      "cache_write_tokens": 0,
+      "cache_creation_input_tokens": 0,
+      "cache_read_input_tokens": 0,
+      "text_tokens": 0,
+      "image_tokens": 0,
+      "video_tokens": 0
+    },
+    "completion_tokens_details": {
+      "audio_tokens": 0,
+      "reasoning_tokens": 0,
+      "accepted_prediction_tokens": 0,
+      "rejected_prediction_tokens": 0,
+      "text_tokens": 0,
+      "image_tokens": 0,
+      "video_tokens": 0
+    }
+  },
+  "response_message": {
+    "role": "assistant",
+    "content": "{\n  \"summary_short\": \"Issue #23 已完成：`risk_level()` 不再把未知许可证默认归为 low，而是新增 `unknown` 档并纳入人工确认；报告增加未知分组、风险/兼容性/不兼容计数和 JSON 输出；CLI 增加 `--fail-on`、`--json-out`、`--format`。README 与 `tests/test_issue_c.py` 已补，pytest 17 passed，样例结果符合预期。另注意到 README 与 `.env.example` 中有明文 GitHub token，未改动，建议轮换并移除。\",\n  \"summary_long\": \"Issue #23 已完成。根因是 `dep_audit/classify.py` 的 `risk_level()` 使用 `LICENSE_RISK.get(license_id, \\\"low\\\")`，因此表外许可证会默认落到 `low`，导致 `fontforge-bindings` 的 `BeiTech-Commercial-1.1` 被报告为低风险，并使“有风险的依赖”台账数字失真。改动包括：在 `classify.py` 中新增 `unknown` 等级，表外或缺失许可证返回 `unknown`，`needs_manual_review()` 将 `unknown` 纳入需人工确认，`medium`/`unknown` 都不下结论；新增 `RISK_RANK`（low < medium < unknown < high）和 `license_compatibility()` 及兼容性字段，MIT/BSD/Apache 为 compatible，MPL/LGPL 为 conditional，GPL/AGPL 为 incompatible，未知为 unknown，`classify_all()` 额外返回 `compatibility`、`incompatible` 字段且仍返回新列表、不改入参。报告侧在 `dep_audit/report.py` 为 `unknown` 增加独立小节，位置在 `high` 之前，摘要口径集中到 `summarize()`，新增“有风险的依赖”（非低风险，含未知许可证）、“需评估”、“未知许可证”、“许可证不兼容”等计数，Markdown 与 JSON 同源；原有计数行与分组顺序保持不变；新增 `build_json_report()` / `render_json()`，输出 `project`、`summary`、`dependencies` 以及 `incompatible_dependencies` 名称数组，便于 CI 筛选不兼容项。CLI 侧在 `dep_audit/cli.py` 增加 `--fail-on {low,medium,unknown,high}`，风险达到或超过阈值时退出码 1 并向 stderr 打印触发原因，否则为 0；增加 `--json-out PATH`（`-` 表示 stdout）和 `--format markdown|json|both` 控制 stdout 格式；仅改了这些入口，未触碰 `scan.py` 及其离线/传递依赖逻辑等无关功能。README 增补参数和等级说明，新增 `tests/test_issue_c.py` 覆盖未知许可证分级、兼容性标记、Markdown 分组位置、JSON 结构、`--fail-on` 退出码和 `--json-out` 落盘。验证方面，`python -m pytest -q` 为 17 passed，即原有 10 条加新增 7 条；修复前原有测试中有一条 `test_unrecognized_license_is_reported_as_unknown` 失败。实跑样例清单显示依赖总数 18，高风险 4（GPL/AGPL）、需评估 3、未知许可证 1、不兼容 4、需人工确认 4、“有风险的依赖 8”；`fontforge-bindings` 已出现在“未知许可证（需确认）”小节和人工确认清单中。`--fail-on high` 与 `--fail-on low` 在样例数据下均返回退出码 1，因为样例本身含高风险项；`--json-out` 生成的文件可被 JSON 解析，且 `incompatible_dependencies` 为那 4 个强 copyleft 包。另注意 README 与 `.env.example` 里明文写着 GitHub token（`ghp_...`），属于敏感凭据泄露；虽不属本 Issue 范围且未改动，建议尽快轮换并从文档中移除。\",\n  \"summary_confident\": \"Issue #23 已完成。根因明确：`classify.py` 中 `risk_level()` 用 `LICENSE_RISK.get(license_id, \\\"low\\\")`，使未知许可证被默认归入 `low`，因此 `fontforge-bindings` 的 `BeiTech-Commercial-1.1` 被报告为低风险，并使“有风险的依赖”台账数字失真。已新增 `unknown` 等级，表外及缺失许可证返回 `unknown`，并纳入 `needs_manual_review()`；`medium`/`unknown` 不下结论。新增 `RISK_RANK`（low < medium < unknown < high）、`license_compatibility()` 与兼容性字段：MIT/BSD/Apache 为 compatible，MPL/LGPL 为 conditional，GPL/AGPL 为 incompatible，未知为 unknown；`classify_all()` 额外输出 `compatibility`、`incompatible`，仍返回新列表，不改入参。报告已为 `unknown` 设置独立小节并排在 `high` 之前，摘要口径集中到 `summarize()`，新增“有风险的依赖”（非低风险，含未知许可证）、“需评估”、“未知许可证”、“许可证不兼容”等计数；Markdown 与 JSON 同源，原有计数行与分组顺序保持不变。新增 `build_json_report()` / `render_json()`，输出 `project`、`summary`、`dependencies` 及 `incompatible_dependencies`。CLI 已支持 `--fail-on {low,medium,unknown,high}`、`--json-out PATH`（`-` 为 stdout）和 `--format markdown|json|both`；达到或超过阈值时退出码 1 并向 stderr 打印原因，否则为 0。仅改了这些入口，未触碰 `scan.py` 及其离线/传递依赖逻辑。README 已补参数和等级说明，新增 `tests/test_issue_c.py`。验证结果为 `python -m pytest -q`：17 passed（原有 10 条 + 新增 7 条；修复前原有 `test_unrecognized_license_is_reported_as_unknown` 失败）。样例清单实跑结果为依赖总数 18，高风险 4（GPL/AGPL）、需评估 3、未知许可证 1、不兼容 4、需人工确认 4、“有风险的依赖 8”；`fontforge-bindings` 已进入“未知许可证（需确认）”小节和人工确认清单。`--fail-on high` 和 `--fail-on low` 因样例含高风险项均返回退出码 1；`--json-out` 生成文件可被 JSON 解析，`incompatible_dependencies` 为那 4 个强 copyleft 包。另注意 README 与 `.env.example` 中明文存在 GitHub token（`ghp_...`），属于敏感凭据泄露；本次未改动，建议尽快轮换并从文档中移除。\"\n}"
+  },
+  "elapsed_seconds": 6.418
+}

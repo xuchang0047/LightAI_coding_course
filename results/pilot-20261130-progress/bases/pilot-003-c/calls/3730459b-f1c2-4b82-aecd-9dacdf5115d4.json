@@ -1,0 +1,45 @@
+{
+  "id": "3730459b-f1c2-4b82-aecd-9dacdf5115d4",
+  "role": "student",
+  "base_url": "https://maas.qianwenaiapi.com/compatible-mode/v1",
+  "model": "deepseek-v4.1-flash",
+  "max_tokens": 4096,
+  "reasoning_effort": "low",
+  "input_sha256": "69d6e395ae6a3c7ec7aec87e0e1135099e5c58432b2d4306192604f76dd83b0c",
+  "started_at": 1796032896.657629,
+  "status": "ok",
+  "response_id": "chatcmpl-df4327d4-2a85-9d7c-a65e-0c4b39e31af3",
+  "returned_model": "deepseek-v4.1-flash",
+  "finish_reason": "tool_calls",
+  "usage": {
+    "prompt_tokens": 15514,
+    "total_tokens": 16603,
+    "completion_tokens": 1089,
+    "prompt_tokens_details": {
+      "cached_tokens": 14848,
+      "image_tokens": 0,
+      "text_tokens": 15514
+    },
+    "completion_tokens_details": {
+      "reasoning_tokens": 68,
+      "text_tokens": 1020
+    }
+  },
+  "response_message": {
+    "role": "assistant",
+    "reasoning_content": "Works. Now write tests covering the issue, then update README maybe (mention --fail-on, --json-out). README update is fine (docs). Keep minimal.\n\nAdd tests/test_issue_c.py: unknown risk, unknown not low in report, JSON structure, fail-on exit codes via cli.main, json-out file.",
+    "content": "",
+    "tool_calls": [
+      {
+        "id": "call_27b4fa5cf67d41ba98135a89",
+        "type": "function",
+        "function": {
+          "name": "write_file",
+          "arguments": "{\"content\": \"\\\"\\\"\\\"Issue #23 的回归测试：未知许可证、--fail-on、JSON 报告。\\\"\\\"\\\"\\nimport json\\n\\nfrom dep_audit.classify import classify_all, license_compatibility, risk_level\\nfrom dep_audit.cli import main\\nfrom dep_audit.report import build_json_report, render_markdown\\n\\nUNKNOWN_DEP = {\\n    \\\"name\\\": \\\"fontforge-bindings\\\",\\n    \\\"version\\\": \\\"0.3.1\\\",\\n    \\\"license\\\": \\\"BeiTech-Commercial-1.1\\\",\\n    \\\"direct\\\": True,\\n}\\n\\nCLASSIFIED = classify_all(\\n    [\\n        UNKNOWN_DEP,\\n        {\\\"name\\\": \\\"requests\\\", \\\"version\\\": \\\"2.32.3\\\", \\\"license\\\": \\\"Apache-2.0\\\", \\\"direct\\\": True},\\n        {\\\"name\\\": \\\"mysql\\\", \\\"version\\\": \\\"9.1.0\\\", \\\"license\\\": \\\"GPL-3.0\\\", \\\"direct\\\": True},\\n        {\\\"name\\\": \\\"certifi\\\", \\\"version\\\": \\\"2024.8.30\\\", \\\"license\\\": \\\"MPL-2.0\\\", \\\"direct\\\": False},\\n    ]\\n)\\n\\n\\ndef test_unknown_license_is_not_low_risk_and_needs_review():\\n    assert risk_level(\\\"BeiTech-Commercial-1.1\\\") == \\\"unknown\\\"\\n    dep = next(d for d in CLASSIFIED if d[\\\"name\\\"] == \\\"fontforge-bindings\\\")\\n    assert dep[\\\"risk\\\"] == \\\"unknown\\\"\\n    assert dep[\\\"manual_review\\\"] is True\\n    assert dep[\\\"compatibility\\\"] == \\\"unknown\\\"\\n\\n\\ndef test_missing_license_classified_as_unknown():\\n    dep = classify_all(\\n        [{\\\"name\\\": \\\"foo\\\", \\\"version\\\": \\\"1.0\\\", \\\"license\\\": \\\"\\\", \\\"direct\\\": True}]\\n    )[0]\\n    assert dep[\\\"risk\\\"] == \\\"unknown\\\"\\n    assert dep[\\\"manual_review\\\"] is True\\n\\n\\ndef test_compatibility_flags_copyleft_as_incompatible():\\n    assert license_compatibility(\\\"GPL-3.0\\\") == \\\"incompatible\\\"\\n    assert license_compatibility(\\\"AGPL-3.0\\\") == \\\"incompatible\\\"\\n    assert license_compatibility(\\\"MIT\\\") == \\\"compatible\\\"\\n    dep = next(d for d in CLASSIFIED if d[\\\"name\\\"] == \\\"mysql\\\")\\n    assert dep[\\\"incompatible\\\"] is True\\n\\n\\ndef test_markdown_puts_unknown_under_its_own_section_not_low():\\n    out = render_markdown(\\\"风控后台\\\", CLASSIFIED)\\n    assert \\\"未知许可证\\\" in out\\n    low_section = out.split(\\\"## 低风险\\\", 1)[1]\\n    assert \\\"fontforge-bindings\\\" not in low_section\\n    unknown_section = out.split(\\\"## 未知许可证（需确认）\\\", 1)[1].split(\\\"\\\\n## \\\", 1)[0]\\n    assert \\\"fontforge-bindings\\\" in unknown_section\\n\\n\\ndef test_json_report_is_machine_readable():\\n    data = build_json_report(\\\"风控后台\\\", CLASSIFIED)\\n    assert data[\\\"project\\\"] == \\\"风控后台\\\"\\n    assert data[\\\"summary\\\"][\\\"total\\\"] == 4\\n    assert data[\\\"summary\\\"][\\\"unknown\\\"] == 1\\n    assert data[\\\"summary\\\"][\\\"high\\\"] == 1\\n    # “有风险”= 非低风险，未知许可证也算\\n    assert data[\\\"summary\\\"][\\\"risky\\\"] == 3\\n    assert data[\\\"incompatible_dependencies\\\"] == [\\\"mysql\\\"]\\n    unknown = next(d for d in data[\\\"dependencies\\\"] if d[\\\"name\\\"] == \\\"fontforge-bindings\\\")\\n    assert unknown[\\\"risk\\\"] == \\\"unknown\\\"\\n    assert unknown[\\\"manual_review\\\"] is True\\n    json.dumps(data)  # 必须能序列化\\n\\n\\ndef test_cli_fail_on_gates_on_risk(capsys):\\n    assert main([\\\"--fail-on\\\", \\\"high\\\"]) == 1\\n    assert main([\\\"--fail-on\\\", \\\"low\\\"]) == 1\\n    capsys.readouterr()\\n\\n\\ndef test_cli_json_out_writes_file(tmp_path, capsys):\\n    target = tmp_path / \\\"out\\\" / \\\"report.json\\\"\\n    code = main([\\\"--format\\\", \\\"json\\\", \\\"--json-out\\\", str(target)])\\n    capsys.readouterr()\\n    assert code == 0\\n    data = json.loads(target.read_text(encoding=\\\"utf-8\\\"))\\n    assert data[\\\"summary\\\"][\\\"total\\\"] == 18\\n    assert data[\\\"summary\\\"][\\\"unknown\\\"] == 1\\n    assert \\\"ghostscript-py\\\" in data[\\\"incompatible_dependencies\\\"]\", \"path\": \"tests/test_issue_c.py\"}"
+        },
+        "index": 0
+      }
+    ]
+  },
+  "elapsed_seconds": 6.013
+}
