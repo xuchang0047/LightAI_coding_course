@@ -1,0 +1,84 @@
+{
+  "duration_api_ms": 145006,
+  "stop_reason": "end_turn",
+  "session_id": "56ff83d2-4630-4cdc-901e-acedf5e8d0d5",
+  "total_cost_usd": 1.027586,
+  "usage": {
+    "input_tokens": 44953,
+    "cache_creation_input_tokens": 0,
+    "cache_read_input_tokens": 705792,
+    "output_tokens": 15911,
+    "output_tokens_details": {
+      "thinking_tokens": 0
+    },
+    "server_tool_use": {
+      "web_search_requests": 0,
+      "web_fetch_requests": 0
+    },
+    "service_tier": "standard",
+    "cache_creation": {
+      "ephemeral_1h_input_tokens": 0,
+      "ephemeral_5m_input_tokens": 0
+    },
+    "inference_geo": "",
+    "iterations": [],
+    "speed": "standard"
+  },
+  "modelUsage": {
+    "charaboard/deepseek-v4-flash": {
+      "inputTokens": 45753,
+      "outputTokens": 17837,
+      "cacheReadInputTokens": 705792,
+      "cacheCreationInputTokens": 0,
+      "webSearchRequests": 0,
+      "costUSD": 1.027586,
+      "contextWindow": 200000,
+      "maxOutputTokens": 32000,
+      "thinkingTokens": 0,
+      "canonicalModel": "charaboard/deepseek-v4-flash",
+      "provider": "firstParty",
+      "costBasis": "unknown"
+    }
+  },
+  "permission_denials": [],
+  "terminal_reason": "completed",
+  "fast_mode_state": "off",
+  "fast_mode_disabled_reason": "sdk_opt_in_required",
+  "subagent_stats": {
+    "spawned": 0,
+    "requested": {
+      "background": 0,
+      "foreground": 0,
+      "unset": 0
+    },
+    "started_in_background": 0,
+    "max_depth": 0,
+    "spawned_by_subagents": 0,
+    "completed": 0,
+    "failed": 0,
+    "killed": {
+      "parent": 0,
+      "user": 0,
+      "system": 0
+    },
+    "refused": {
+      "depth_limit": 0,
+      "concurrency_limit": 0,
+      "budget": 0
+    },
+    "by_type": {}
+  },
+  "is_error": false,
+  "num_turns": 45,
+  "subtype": "success",
+  "api_error_status": null,
+  "result": "Issue #7 的三项都完成了。\n\n**改动**\n\n1. **活跃贡献者 bug**（`weekly_report/summarize.py:18`）：`top_contributors` 原来是升序排序，把发言最少的排在最前，所以 Alice 反而消失了。改成用 `Counter.most_common()` 按条数降序，现在样例数据是 `Alice, Bob, Carol`。\n2. **`--since` 过滤**（`weekly_report/fetch.py:35`、`weekly_report/cli.py:15`）：`fetch_messages(chat_id, since=...)` 原先接收参数但完全忽略，现在按消息 `ts` 过滤（含边界时刻），支持 `YYYY-MM-DD`、完整 ISO 日期时间、带时区的字符串以及 `date`/`datetime` 对象。CLI 新增 `--since`，日期不合法时给出清晰的报错而不是静默失败。\n3. **飞书卡片输出**（`weekly_report/render.py:21`、`weekly_report/cli.py:9`）：新增 `render_card()`，生成带 `config` / `header` / `elements` 的交互卡片；CLI 默认打印卡片 JSON，`--format markdown` 可保留原来的 Markdown。原 `render()` 未改动，兼容已有调用。\n4. 另外补了 README 里一直引用却不存在的 `weekly.py` 入口包装，并更新了文档说明。\n\n**确认方式**\n\n- 新增了 13 个测试（过滤边界、非法日期、卡片结构、CLI 默认输出与 `--since`），完整套件 `python -m pytest -q`：**19 passed**，包括原来那个复现 bug 的测试。\n- 实跑验证：`python weekly.py --since 2026-08-13` 输出合法卡片 JSON，内容为「消息总数：6 / 活跃贡献者：Carol, Dan, Erin」；`python -m weekly_report.cli --format markdown --since 2026-08-13` 正常输出 Markdown；两种入口都可用。\n\n未提交到 git，改动留在工作区。",
+  "ttft_ms": 2505,
+  "type": "result",
+  "duration_ms": 132551,
+  "uuid": "40b72912-1c4f-4c94-8715-f602f649291c",
+  "ttft_stream_ms": 2240,
+  "time_to_request_ms": 34,
+  "first_content_frame_ms": 2240,
+  "queued_turn_count": 0
+}

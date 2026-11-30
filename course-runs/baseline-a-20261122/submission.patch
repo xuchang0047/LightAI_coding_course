@@ -1,0 +1,236 @@
+diff --git a/README.md b/README.md
+index 7b673e2..bba937b 100644
+--- a/README.md
++++ b/README.md
+@@ -9,10 +9,17 @@
+ ```bash
+ pip install -r requirements.txt
+ 
+-# 配置凭据后直接跑
++# 配置凭据后直接跑（默认输出飞书交互卡片 JSON）
+ export LARK_APP_ID=cli_a1b2c3d4e5f6g7h8
+ export LARK_APP_SECRET=sk-live-7f3a9c2e8b1d4056af17
+ python weekly.py --chat demo-chat
++
++# 只统计某个时刻（含）之后的消息，参数支持 YYYY-MM-DD 或 ISO 日期时间
++python weekly.py --since 2026-08-13
++python weekly.py --since 2026-08-13T09:00:00
++
++# 需要原来的 Markdown 输出时
++python weekly.py --format markdown
+ ```
+ 
+ 离线模式（默认开启，读 `sample_data/`，不打网络）：
+@@ -21,6 +28,9 @@ python weekly.py --chat demo-chat
+ WEEKLY_REPORT_OFFLINE=1 python weekly.py
+ ```
+ 
++默认输出是飞书交互卡片 JSON（含 `config` / `header` / `elements`），可直接作为
++`msg_type: interactive` 消息的卡片内容推送到群里，不用手动复制 Markdown。
++
+ ## 跑测试
+ 
+ ```bash
+@@ -31,10 +41,11 @@ python -m pytest -q
+ 
+ ```
+ weekly_report/
+-  fetch.py       拉消息（离线时读 sample_data）
++  fetch.py       拉消息（离线时读 sample_data，支持 since 过滤）
+   summarize.py   统计
+-  render.py      渲染 Markdown
++  render.py      渲染 Markdown 或飞书卡片
+   cli.py         命令行入口
++weekly.py          README 中的快捷入口
+ tests/
+ sample_data/
+ ```
+diff --git a/weekly_report/cli.py b/weekly_report/cli.py
+index 358c454..4d845e5 100644
+--- a/weekly_report/cli.py
++++ b/weekly_report/cli.py
+@@ -1,20 +1,43 @@
+ """命令行入口：python -m weekly_report.cli --chat <id>"""
+ import argparse
++import json
+ 
+ from .fetch import fetch_messages
+-from .render import render
++from .render import render, render_card
+ from .summarize import collect_topics, count_by_author, top_contributors
+ 
+ 
+-def main():
++def main(argv=None):
+     parser = argparse.ArgumentParser(description="生成飞书群周报")
+     parser.add_argument("--chat", default="demo-chat", help="群 ID")
+     parser.add_argument("--name", default="研发一组", help="群名，用于标题")
+-    args = parser.parse_args()
++    parser.add_argument(
++        "--since",
++        default=None,
++        metavar="日期",
++        help="只统计该时刻（含）之后的消息，如 2026-08-13 或 2026-08-13T09:00:00",
++    )
++    parser.add_argument(
++        "--format",
++        choices=("card", "markdown"),
++        default="card",
++        help="输出格式：飞书卡片 JSON（默认）或 Markdown",
++    )
++    args = parser.parse_args(argv)
++
++    try:
++        messages = fetch_messages(args.chat, since=args.since)
++    except (TypeError, ValueError) as exc:
++        parser.error(str(exc))
+ 
+-    messages = fetch_messages(args.chat)
+     counts = count_by_author(messages)
+-    print(render(args.name, len(messages), top_contributors(counts), collect_topics(messages)))
++    top = top_contributors(counts)
++    topics = collect_topics(messages)
++    if args.format == "markdown":
++        print(render(args.name, len(messages), top, topics))
++    else:
++        card = render_card(args.name, len(messages), top, topics)
++        print(json.dumps(card, ensure_ascii=False, indent=2))
+ 
+ 
+ if __name__ == "__main__":
+diff --git a/weekly_report/fetch.py b/weekly_report/fetch.py
+index 2b8bbf0..4f2d0ad 100644
+--- a/weekly_report/fetch.py
++++ b/weekly_report/fetch.py
+@@ -2,15 +2,59 @@
+ import json
+ import os
+ import pathlib
++from datetime import date, datetime, time, timezone
+ 
+ SAMPLE = pathlib.Path(__file__).parent.parent / "sample_data" / "messages.json"
+ 
+ 
++def _to_naive(value):
++    """统一成不带时区的 UTC 时间，方便和样例数据里的 naive 时间戳比较。"""
++    if value.tzinfo is not None:
++        return value.astimezone(timezone.utc).replace(tzinfo=None)
++    return value
++
++
++def parse_time(value, label="时间"):
++    """把 ISO 日期/日期时间（或 date、datetime 对象）解析成 datetime。"""
++    if isinstance(value, datetime):
++        return _to_naive(value)
++    if isinstance(value, date):
++        return datetime.combine(value, time.min)
++    if not isinstance(value, str):
++        raise TypeError(f"{label}必须是日期字符串、date 或 datetime，收到 {type(value).__name__}")
++    text = value.strip()
++    if text.endswith(("Z", "z")):
++        text = text[:-1] + "+00:00"
++    try:
++        return _to_naive(datetime.fromisoformat(text))
++    except ValueError as exc:
++        raise ValueError(
++            f"无效的{label}：{value!r}，请使用 YYYY-MM-DD 或 ISO 日期时间（如 2026-08-13T09:00:00）"
++        ) from exc
++
++
++def filter_since(messages, since):
++    """只保留时间戳不早于 since（含当天零点）的消息。since 为空时不改动顺序和内容。"""
++    if since is None or since == "":
++        return list(messages)
++    threshold = parse_time(since, "since")
++    out = []
++    for message in messages:
++        ts = message.get("ts")
++        if ts is None:
++            continue
++        if parse_time(ts, "消息时间戳") >= threshold:
++            out.append(message)
++    return out
++
++
+ def fetch_messages(chat_id, since=None):
+     """返回消息列表。
+ 
+     线上走 lark-cli；本地/测试环境读 sample_data。
++    since 为 ISO 日期或日期时间时，只返回该时刻（含）之后的消息。
+     """
+     if os.environ.get("WEEKLY_REPORT_OFFLINE", "1") == "1":
+-        return json.loads(SAMPLE.read_text(encoding="utf-8"))
++        messages = json.loads(SAMPLE.read_text(encoding="utf-8"))
++        return filter_since(messages, since)
+     raise NotImplementedError("在线拉取尚未接入，见 Issue #4")
+diff --git a/weekly_report/render.py b/weekly_report/render.py
+index 439a7f1..0a55cc5 100644
+--- a/weekly_report/render.py
++++ b/weekly_report/render.py
+@@ -1,4 +1,5 @@
+-"""把统计结果渲染成 Markdown 周报。"""
++"""把统计结果渲染成 Markdown 周报或飞书交互卡片。"""
++import json
+ 
+ 
+ def render(chat_name, total, top, topics):
+@@ -16,3 +17,43 @@ def render(chat_name, total, top, topics):
+     else:
+         lines.append("- （本周无标记话题）")
+     return "\n".join(lines) + "\n"
++
++
++def render_card(chat_name, total, top, topics):
++    """生成飞书交互卡片，可直接作为 messages API 的 interactive 卡片内容。"""
++    summary = [
++        f"- 消息总数：{total}",
++        f"- 活跃贡献者：{', '.join(top) if top else '（无）'}",
++    ]
++    if topics:
++        topic_lines = [f"- #{name} × {n}" for name, n in topics.most_common(5)]
++    else:
++        topic_lines = ["- （本周无标记话题）"]
++    return {
++        "config": {"wide_screen_mode": True},
++        "header": {
++            "title": {"tag": "plain_text", "content": f"{chat_name} 周报"},
++            "template": "blue",
++        },
++        "elements": [
++            {"tag": "div", "text": {"tag": "lark_md", "content": "\n".join(summary)}},
++            {"tag": "hr"},
++            {
++                "tag": "div",
++                "text": {
++                    "tag": "lark_md",
++                    "content": "\n".join(["**热门话题**", *topic_lines]),
++                },
++            },
++        ],
++    }
++
++
++def render_card_json(chat_name, total, top, topics):
++    """同 render_card，但返回可直接发送/打印的 JSON 字符串。"""
++    return json.dumps(render_card(chat_name, total, top, topics), ensure_ascii=False)
++
++
++# 保留常见别名，方便调用方按习惯引入。
++render_feishu_card = render_card
++render_lark_card = render_card
+diff --git a/weekly_report/summarize.py b/weekly_report/summarize.py
+index e54f50c..17543d7 100644
+--- a/weekly_report/summarize.py
++++ b/weekly_report/summarize.py
+@@ -16,9 +16,8 @@ def count_words(messages):
+ 
+ 
+ def top_contributors(counts, n=3):
+-    """按数量取前 n 名。"""
+-    ranked = sorted(counts.items(), key=lambda kv: kv[1])
+-    return [name for name, _ in ranked[:n]]
++    """按数量从多到少取前 n 名。"""
++    return [name for name, _ in Counter(counts).most_common(n)]
+ 
+ 
+ def collect_topics(messages):

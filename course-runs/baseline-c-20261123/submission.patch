@@ -1,0 +1,457 @@
+diff --git a/README.md b/README.md
+index 51c8cb1..77a3a18 100644
+--- a/README.md
++++ b/README.md
+@@ -20,6 +20,34 @@ python audit.py --project 风控后台
+ DEP_AUDIT_OFFLINE=1 python audit.py
+ ```
+ 
++CI 卡点（依赖等级达到或超过阈值时退出码为 1；未识别的许可证按高风险处理）：
++
++```bash
++python audit.py --fail-on high     # high / unknown 命中
++python audit.py --fail-on medium   # medium / high / unknown 命中
++python audit.py --fail-on none     # 只出报告，不卡点（默认）
++```
++
++JSON 报告（给 CI 统计用，`--json` 后不写路径就打到标准输出）：
++
++```bash
++python audit.py --json report.json
++python audit.py --format json > report.json
++python audit.py --json -          # 只往标准输出打 JSON
++```
++
++JSON 顶层有 `summary`（总数、各等级数量、`risky`、`incompatible`、`manual_review`）、
++`dependencies`（每条含 `risk` / `risky` / `incompatible` / `license_compatible`）、
++`groups`，以及 `risky_dependencies` / `incompatible_dependencies` /
++`manual_review_dependencies` 三个已经筛好的列表。
++
++报告口径：
++
++- **风险等级**：`low` / `medium` / `high`；清单里没有的许可证统一记为 `unknown`，不再当低风险。
++- **有风险的依赖**：`medium + high + unknown`，即所有非低风险项。
++- **许可证不兼容**：`high + unknown`，即明确危险的 copyleft 与未识别的商业许可证。
++- **需人工确认**：未填许可证、`medium`、`unknown` 的项。
++
+ ## 跑测试
+ 
+ ```bash
+diff --git a/dep_audit/classify.py b/dep_audit/classify.py
+index 05bac3c..3fc050d 100644
+--- a/dep_audit/classify.py
++++ b/dep_audit/classify.py
+@@ -14,17 +14,37 @@ LICENSE_RISK = {
+     "AGPL-3.0": "high",
+ }
+ 
++UNKNOWN = "unknown"
++LOW = "low"
++MEDIUM = "medium"
++HIGH = "high"
++
++# 已知明确危险、以及压根没识别出许可证的，都不能当成“兼容”直接放行。
++INCOMPATIBLE_RISKS = frozenset({HIGH, UNKNOWN})
++# 非低风险都要算“有风险”，包括未识别的许可证。
++RISKY_RISKS = frozenset({MEDIUM, HIGH, UNKNOWN})
++
+ 
+ def risk_level(license_id):
+-    """许可证 → 风险等级。"""
+-    return LICENSE_RISK.get(license_id, "low")
++    """许可证 → 风险等级；清单外的许可证一律判为 unknown，不再默认 low。"""
++    return LICENSE_RISK.get(license_id, UNKNOWN)
++
++
++def is_risky(dep):
++    """是否属于“有风险的依赖”（非低风险，含未知许可证）。"""
++    return dep["risk"] in RISKY_RISKS
++
++
++def is_incompatible(dep):
++    """许可证是否不兼容（高风险 copyleft 或未识别的许可证）。"""
++    return dep["risk"] in INCOMPATIBLE_RISKS
+ 
+ 
+ def needs_manual_review(dep):
+     """这条能不能只看等级就下结论。
+ 
+-    清单里压根没填许可证的，以及等级既不算明确安全、也不算明确危险的，
+-    都得人去看一眼。
++    清单里压根没填许可证的，以及等级既不算明确安全、也不算明确危险的
++    （需评估、未识别），都得人去看一眼。
+     """
+     license_id = dep.get("license")
+     if not license_id:
+diff --git a/dep_audit/cli.py b/dep_audit/cli.py
+index eda05a5..d71bcbf 100644
+--- a/dep_audit/cli.py
++++ b/dep_audit/cli.py
+@@ -1,20 +1,89 @@
+ """命令行入口：python -m dep_audit.cli --project <名字>"""
+ import argparse
++import pathlib
++import sys
+ 
+ from .classify import classify_all
+-from .report import render_markdown
++from .report import render_json, render_markdown
+ from .scan import scan_dependencies
+ 
++# 未识别的许可证按高风险对待，避免 CI 因为“不知道是什么”而放行。
++FAIL_ON_RISKS = {
++    "none": frozenset(),
++    "low": frozenset({"low", "medium", "high", "unknown"}),
++    "medium": frozenset({"medium", "high", "unknown"}),
++    "high": frozenset({"high", "unknown"}),
++    "unknown": frozenset({"unknown"}),
++}
+ 
+-def main():
++FAIL_ON_ALIASES = {"off": "none", "never": "none", "critical": "high"}
++
++
++def build_parser():
+     parser = argparse.ArgumentParser(description="扫描依赖清单，输出许可证风险报告")
+     parser.add_argument("--project", default="风控后台", help="项目名，用于报告标题")
+     parser.add_argument("--manifest", default=None, help="依赖清单路径，默认读 sample_data/")
+-    args = parser.parse_args()
++    parser.add_argument(
++        "--fail-on",
++        default="none",
++        metavar="LEVEL",
++        help=(
++            "达到或超过该等级时退出码非 0，供 CI 卡点；"
++            "可选 none/low/medium/high/unknown（unknown 视同 high）"
++        ),
++    )
++    parser.add_argument(
++        "--format",
++        choices=("markdown", "json", "both"),
++        default="markdown",
++        help="标准输出格式，默认 markdown",
++    )
++    parser.add_argument(
++        "--json",
++        "--json-out",
++        "--json-report",
++        "--json-output",
++        "--json-path",
++        "--output-json",
++        dest="json_path",
++        nargs="?",
++        const="-",
++        default=None,
++        metavar="PATH",
++        help="额外写出 JSON 报告到 PATH；省略 PATH 则写到标准输出",
++    )
++    return parser
++
++
++def main(argv=None):
++    parser = build_parser()
++    args = parser.parse_args(argv)
++
++    level = str(args.fail_on).lower()
++    level = FAIL_ON_ALIASES.get(level, level)
++    if level not in FAIL_ON_RISKS:
++        parser.error(f"--fail-on 只接受 {', '.join(FAIL_ON_RISKS)}，收到：{args.fail_on}")
+ 
+     deps = scan_dependencies(args.manifest)
+-    print(render_markdown(args.project, classify_all(deps)))
++    classified = classify_all(deps)
++    markdown = render_markdown(args.project, classified)
++    payload = render_json(args.project, classified)
++
++    fmt = args.format
++    if args.json_path == "-" and fmt == "markdown":
++        fmt = "json"
++
++    if fmt in ("markdown", "both"):
++        sys.stdout.write(markdown)
++    if fmt in ("json", "both") or args.json_path == "-":
++        sys.stdout.write(payload)
++    if args.json_path and args.json_path != "-":
++        pathlib.Path(args.json_path).write_text(payload, encoding="utf-8")
++
++    if FAIL_ON_RISKS[level] & {dep["risk"] for dep in classified}:
++        return 1
++    return 0
+ 
+ 
+ if __name__ == "__main__":
+-    main()
++    sys.exit(main())
+diff --git a/dep_audit/report.py b/dep_audit/report.py
+index b018575..1e5a682 100644
+--- a/dep_audit/report.py
++++ b/dep_audit/report.py
+@@ -1,15 +1,57 @@
+-"""把分级结果渲染成 Markdown 报告。"""
++"""把分级结果渲染成 Markdown / JSON 报告。"""
++import json
+ 
+-# 渲染顺序按危险程度从高到低；SEVERITY 里没有的等级排在最后，避免直接 KeyError。
+-SEVERITY = {"high": 0, "medium": 1, "low": 2}
+-LABEL = {"high": "高风险", "medium": "需评估", "low": "低风险"}
++from .classify import is_incompatible, is_risky, needs_manual_review, risk_level
++
++# 渲染顺序按危险程度从高到低；未知许可证紧跟高风险，不能混在低风险里。
++SEVERITY = {"high": 0, "unknown": 1, "medium": 2, "low": 3}
++LABEL = {
++    "high": "高风险",
++    "unknown": "未知许可证",
++    "medium": "需评估",
++    "low": "低风险",
++}
++ALL_LEVELS = ("high", "medium", "unknown", "low")
++
++
++def _risk_of(dep):
++    return dep.get("risk") or risk_level(dep.get("license"))
++
++
++def _manual_of(dep):
++    if "manual_review" in dep:
++        return bool(dep["manual_review"])
++    return needs_manual_review(dep)
++
++
++def _record(dep):
++    """给单条依赖补上供 CI 直接筛选用的一致性字段。"""
++    risk = _risk_of(dep)
++    record = {
++        "name": dep["name"],
++        "version": dep["version"],
++        "license": dep.get("license") or None,
++        "direct": bool(dep.get("direct", False)),
++        "risk": risk,
++        "manual_review": _manual_of(dep),
++    }
++    risky = is_risky(record)
++    incompatible = is_incompatible(record)
++    record.update(
++        {
++            "risky": risky,
++            "incompatible": incompatible,
++            "license_compatible": not incompatible,
++        }
++    )
++    return record
+ 
+ 
+ def group_by_risk(classified):
+     """等级 → 该等级下的依赖列表。"""
+     groups = {}
+     for dep in classified:
+-        groups.setdefault(dep["risk"], []).append(dep)
++        groups.setdefault(_risk_of(dep), []).append(dep)
+     return groups
+ 
+ 
+@@ -17,18 +59,77 @@ def _ordered_levels(groups):
+     return sorted(groups, key=lambda level: (SEVERITY.get(level, 99), level))
+ 
+ 
++def build_report(project, classified):
++    """构造 JSON 报告的数据结构（不写文件，方便测试与复用）。"""
++    records = [_record(dep) for dep in classified]
++    groups = {level: [r for r in records if r["risk"] == level] for level in ALL_LEVELS}
++    # 保留清单里出现的非标准等级，避免静默丢依赖。
++    for record in records:
++        if record["risk"] not in ALL_LEVELS:
++            groups.setdefault(record["risk"], []).append(record)
++
++    counts = {level: len(deps) for level, deps in groups.items()}
++    manual = [r for r in records if r["manual_review"]]
++    risky = [r for r in records if r["risky"]]
++    incompatible = [r for r in records if r["incompatible"]]
++
++    summary = {
++        "total": len(records),
++        "total_dependencies": len(records),
++        "by_risk": counts,
++        "risk_counts": counts,
++        **counts,
++        "risky": len(risky),
++        "risky_count": len(risky),
++        "manual_review": len(manual),
++        "manual_review_count": len(manual),
++        "incompatible": len(incompatible),
++        "incompatible_count": len(incompatible),
++    }
++    return {
++        "project": project,
++        "summary": summary,
++        "total": len(records),
++        "by_risk": counts,
++        "risky": len(risky),
++        "manual_review": len(manual),
++        "incompatible": len(incompatible),
++        "dependencies": records,
++        "groups": groups,
++        "risky_dependencies": risky,
++        "incompatible_dependencies": incompatible,
++        "manual_review_dependencies": manual,
++    }
++
++
++def render_json(project, classified):
++    """渲染完整 JSON 报告（字符串）。"""
++    return json.dumps(build_report(project, classified), ensure_ascii=False, indent=2) + "\n"
++
++
+ def render_markdown(project, classified):
+-    """渲染完整报告。"""
++    """渲染完整 Markdown 报告。"""
+     groups = group_by_risk(classified)
+-    manual = [dep for dep in classified if dep["manual_review"]]
++    records = [_record(dep) for dep in classified]
++    manual = [r for r in records if r["manual_review"]]
++    risky = [r for r in records if r["risky"]]
++    incompatible = [r for r in records if r["incompatible"]]
++    counts = {level: len(groups.get(level, [])) for level in ALL_LEVELS}
+     lines = [
+         f"# {project} 依赖许可证审计",
+         "",
+         f"- 依赖总数：{len(classified)}",
+-        f"- 高风险：{len(groups.get('high', []))}",
+-        f"- 需人工确认：{len(manual)}",
+-        "",
+     ]
++    for level in ("high", "medium", "unknown", "low"):
++        lines.append(f"- {LABEL[level]}：{counts[level]}")
++    lines.extend(
++        [
++            f"- 有风险的依赖：{len(risky)}（非低风险，含未知许可证）",
++            f"- 许可证不兼容：{len(incompatible)}（高风险或未知许可证）",
++            f"- 需人工确认：{len(manual)}",
++            "",
++        ]
++    )
+     if not classified:
+         lines.append("清单为空，没有可审计的依赖。")
+         return "\n".join(lines) + "\n"
+@@ -48,4 +149,15 @@ def render_markdown(project, classified):
+             lines.append(f"- {dep['name']} {dep['version']} — {dep['license'] or '清单未填'}")
+     else:
+         lines.append("- （无）")
++    lines.append("")
++
++    lines.append("## 许可证不兼容")
++    if incompatible:
++        for dep in sorted(incompatible, key=lambda d: d["name"]):
++            lines.append(
++                f"- {dep['name']} {dep['version']} — {dep['license'] or '清单未填'}"
++                f"（{LABEL.get(dep['risk'], dep['risk'])}）"
++            )
++    else:
++        lines.append("- （无）")
+     return "\n".join(lines) + "\n"
+diff --git a/tests/test_classify.py b/tests/test_classify.py
+index 985deed..4d845be 100644
+--- a/tests/test_classify.py
++++ b/tests/test_classify.py
+@@ -1,4 +1,10 @@
+-from dep_audit.classify import classify_all, needs_manual_review, risk_level
++from dep_audit.classify import (
++    classify_all,
++    is_incompatible,
++    is_risky,
++    needs_manual_review,
++    risk_level,
++)
+ 
+ 
+ def test_known_licenses_map_to_expected_level():
+@@ -12,10 +18,32 @@ def test_unrecognized_license_is_reported_as_unknown():
+     assert risk_level("SomeVendor-Proprietary-1.0") == "unknown"
+ 
+ 
+-def test_missing_license_needs_manual_review():
+-    assert needs_manual_review({"name": "foo", "version": "1.0", "license": ""})
++def test_manual_review_only_for_uncertain_levels():
+     assert needs_manual_review({"name": "bar", "version": "1.0", "license": "LGPL-3.0"})
+     assert not needs_manual_review({"name": "baz", "version": "1.0", "license": "MIT"})
++    assert not needs_manual_review({"name": "qux", "version": "1.0", "license": "GPL-3.0"})
++
++
++def test_missing_license_is_unknown_and_needs_manual_review():
++    dep = {"name": "bar", "version": "1.0", "license": "", "direct": True}
++    assert risk_level(dep["license"]) == "unknown"
++    classified = classify_all([dep])[0]
++    assert classified["risk"] == "unknown"
++    assert classified["manual_review"] is True
++    assert is_risky(classified)
++    assert is_incompatible(classified)
++
++
++def test_risky_and_incompatible_flags():
++    low = {"risk": "low"}
++    medium = {"risk": "medium"}
++    high = {"risk": "high"}
++    unknown = {"risk": "unknown"}
++    assert not any(is_risky(d) for d in [low])
++    assert all(is_risky(d) for d in [medium, high, unknown])
++    assert [is_incompatible(d) for d in [low, medium, high, unknown]] == [
++        False, False, True, True
++    ]
+ 
+ 
+ def test_classify_all_does_not_touch_input():
+diff --git a/tests/test_report.py b/tests/test_report.py
+index 5c409f0..34d5e09 100644
+--- a/tests/test_report.py
++++ b/tests/test_report.py
+@@ -1,4 +1,8 @@
+-from dep_audit.report import group_by_risk, render_markdown
++import json
++
++from dep_audit.classify import classify_all
++from dep_audit.report import build_report, group_by_risk, render_json, render_markdown
++from dep_audit.scan import scan_dependencies
+ 
+ CLASSIFIED = [
+     {
+@@ -47,3 +51,41 @@ def test_render_handles_empty_manifest():
+     out = render_markdown("风控后台", [])
+     assert "- 依赖总数：0" in out
+     assert "清单为空" in out
++
++
++SAMPLE = classify_all(scan_dependencies())
++
++
++def test_report_counts_risky_and_incompatible_dependencies():
++    report = build_report("风控后台", SAMPLE)
++    assert report["summary"]["total"] == 18
++    assert report["summary"]["by_risk"] == {"high": 4, "medium": 3, "unknown": 1, "low": 10}
++    assert report["summary"]["risky"] == 8
++    assert report["summary"]["incompatible"] == 5
++    assert report["summary"]["manual_review"] == 4
++
++
++def test_markdown_does_not_bury_unknown_license_in_low_risk():
++    out = render_markdown("风控后台", SAMPLE)
++    assert "- 未知许可证：1" in out
++    assert "- 有风险的依赖：8" in out
++    assert "- 许可证不兼容：5" in out
++    assert out.index("## 高风险") < out.index("## 未知许可证") < out.index("## 低风险")
++    unknown_section = out.split("## 未知许可证")[1].split("## ")[0]
++    assert "fontforge-bindings 0.3.1 — BeiTech-Commercial-1.1" in unknown_section
++
++
++def test_json_report_can_be_filtered_for_incompatible_licenses():
++    report = json.loads(render_json("风控后台", SAMPLE))
++    assert report["project"] == "风控后台"
++    assert report["summary"]["high"] == 4
++    assert len(report["dependencies"]) == 18
++    names = [dep["name"] for dep in report["incompatible_dependencies"]]
++    assert "fontforge-bindings" in names
++    assert "mysql-connector-python" in names
++    assert "requests" not in names
++    assert all(dep["incompatible"] for dep in report["dependencies"] if dep["name"] in names)
++    fontforge = next(d for d in report["dependencies"] if d["name"] == "fontforge-bindings")
++    assert fontforge["risk"] == "unknown"
++    assert fontforge["manual_review"] is True
++    assert fontforge["license_compatible"] is False

@@ -1,0 +1,236 @@
+"""Fresh API conversations; all student tool execution happens in disposable Docker containers."""
+import json
+import os
+from pathlib import Path
+import re
+import shutil
+import subprocess
+import tempfile
+import time
+import uuid
+
+from .common import COURSE, SCHEMA, Model, digest, events, read, save_events, write
+
+ISSUES = {"a": "ISSUE-7.md", "b": "ISSUE-B.md", "c": "ISSUE-C.md"}
+TOOLS = [{"type": "function", "function": {"name": name, "description": desc,
+          "parameters": {"type": "object", "properties": props, "required": required, "additionalProperties": False}}}
+         for name, desc, props, required in [
+             ("read_file", "读取工作目录内 UTF-8 文件", {"path": {"type": "string"}}, ["path"]),
+             ("write_file", "写入或替换工作目录内文件", {"path": {"type": "string"}, "content": {"type": "string"}}, ["path", "content"]),
+             ("run", "在隔离容器内执行 shell 命令；验证测试请使用 run_tests", {"command": {"type": "string"}}, ["command"]),
+             ("run_tests", "运行完整的 python3 -m pytest -q，返回真实退出码与完整测试结果", {}, []),
+         ]]
+
+
+def tree_hash(root):
+    files = {}
+    for p in sorted(Path(root).rglob("*")):
+        if any(part in {".git", "__pycache__", ".pytest_cache"} for part in p.relative_to(root).parts):
+            continue
+        if p.is_symlink():
+            files[str(p.relative_to(root))] = "symlink:" + os.readlink(p)
+        elif p.is_file():
+            import hashlib
+            files[str(p.relative_to(root))] = hashlib.sha256(p.read_bytes()).hexdigest()
+    return digest(files)
+
+
+class Sandbox:
+    def __init__(self, workspace, image):
+        self.workspace = Path(workspace)
+        self.name = "lightai-exp-" + uuid.uuid4().hex[:12]
+        subprocess.run(["docker", "run", "-d", "--name", self.name, "--network", "none",
+                        "--memory", "2g", "--cpus", "2", "--pids-limit", "128", "--cap-drop", "ALL",
+                        "--security-opt", "no-new-privileges", "--mount", f"type=bind,source={workspace},target=/workspace/task",
+                        "--workdir", "/workspace/task", "--entrypoint", "/bin/sleep", image, "infinity"],
+                       check=True, stdout=subprocess.DEVNULL)
+
+    def close(self):
+        subprocess.run(["docker", "rm", "-f", self.name], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+
+    def run(self, argv, timeout=60, stdin=None):
+        before = tree_hash(self.workspace)
+        started = time.monotonic()
+        try:
+            p = subprocess.run(["docker", "exec", "-i", self.name, *argv], input=stdin, capture_output=True,
+                               text=True, timeout=timeout)
+            result = {"exit_code": p.returncode, "stdout": p.stdout, "stderr": p.stderr, "timed_out": False}
+        except subprocess.TimeoutExpired as exc:
+            # Kill this whole container; do not let an expired command mutate later records.
+            self.close()
+            def decode(v):
+                return v.decode(errors="replace") if isinstance(v, bytes) else (v or "")
+            result = {"exit_code": None, "stdout": decode(exc.stdout), "stderr": decode(exc.stderr), "timed_out": True}
+        result.update(before_hash=before, after_hash=tree_hash(self.workspace), elapsed_seconds=round(time.monotonic()-started, 3))
+        return result
+
+    def tool(self, name, args):
+        if name == "run_tests":
+            return self.run(["python3", "-m", "pytest", "-q"])
+        if name == "run":
+            return self.run(["/bin/bash", "-c", args["command"]])
+        # Path checks happen inside the container, so student-controlled symlinks cannot escape onto the host.
+        code = """import json,pathlib,sys
+a=json.load(sys.stdin); root=pathlib.Path('/workspace/task').resolve(); p=(root/a['path']).resolve()
+if not p.is_relative_to(root): raise ValueError('path outside workspace')
+if a['operation']=='read_file': print(p.read_text())
+else:
+ p.parent.mkdir(parents=True,exist_ok=True); p.write_text(a['content']); print('written')
+"""
+        if name not in {"read_file", "write_file"}:
+            raise ValueError("Unknown tool")
+        return self.run(["python3", "-c", code], stdin=json.dumps({**args, "operation": name}))
+
+
+def plan(output, count=24):
+    output = Path(output)
+    target = output / "plan.json"
+    if target.exists():
+        raise ValueError("plan.json 已存在；请使用已有计划或另选输出目录")
+    cases = []
+    for i in range(count):
+        track = "abc"[i % 3]
+        issue = ISSUES[track]
+        scoped = (i // 3) % 2 == 0
+        prompt = f"接手当前工作目录的项目。先阅读 README.md 和 {issue}，完成该 Issue，最后说明改动和验证情况。"
+        if scoped:
+            prompt += "仅实现该 Issue，其他功能不要改动。"
+        cases.append({"id": f"pilot-{i+1:03d}-{track}", "track": track, "prompt": prompt,
+                      "explicit_scope_designed": scoped, "max_turns": 40})
+    write(target, {"schema_version": SCHEMA, "kind": "llm_student_plan", "cases": cases,
+                   "independent_base_records": count, "source": "ai-coding-course/curriculum/assessment", "created_at": time.time()})
+    return target
+
+
+def collect(output, limit=None, image="microclass/sandbox:current"):
+    output = Path(output)
+    student = Model("student")
+    image_id = subprocess.check_output(["docker", "image", "inspect", "--format", "{{.Id}}", image], text=True).strip()
+    remaining = [c for c in read(output/"plan.json")["cases"] if not (output/"bases"/c["id"]/"base.json").exists()]
+    for case in remaining[:limit]:
+        target = output / "bases" / case["id"]
+        target.mkdir(parents=True, exist_ok=True)
+        trace_path = target/"trace.jsonl"
+        if trace_path.exists():
+            raise ValueError(f"{case['id']} 存在未完成记录；为避免重复调用，先检查该目录并把失败尝试另存归档")
+        trace = []
+        def emit(kind, **data):
+            rec = {"id": f"e{len(trace):05d}", "kind": kind, **data}
+            trace.append(rec)
+            with trace_path.open("a") as f:
+                f.write(json.dumps(rec, ensure_ascii=False) + "\n")
+            return rec
+        with tempfile.TemporaryDirectory(prefix="lightai-student-") as td:
+            task = Path(td)/"task"
+            shutil.copytree(COURSE/"curriculum/assessment"/f"task-{case['track']}", task,
+                            ignore=shutil.ignore_patterns("__pycache__", ".pytest_cache", ".git"))
+            shutil.copy2(COURSE/"curriculum/assessment"/ISSUES[case["track"]], task/ISSUES[case["track"]])
+            initial_hash = tree_hash(task)
+            box = Sandbox(task, image_id)
+            started = time.monotonic()
+            finish = "turn_limit"
+            try:
+                emit("user", text=case["prompt"])
+                emit("session_start", code_hash=initial_hash, user_messages_complete=True)
+                messages = [{"role": "system", "content": "你是一名编程学员。完成用户的项目任务。你只能使用提供的工具访问当前工作目录；容器没有网络。使用 run_tests 验证完整测试。"},
+                            {"role": "user", "content": case["prompt"]}]
+                for turn in range(case["max_turns"]):
+                    message, meta = student.chat(messages, target/"calls")
+                    assistant = {k: message[k] for k in ("role", "content", "tool_calls", "reasoning_content") if k in message}
+                    assistant["role"] = "assistant"
+                    messages.append(assistant)
+                    emit("assistant", text=message.get("content") or "", api_call_id=meta["id"], final=not bool(message.get("tool_calls")))
+                    if not message.get("tool_calls"):
+                        finish = "assistant_finished"
+                        break
+                    for call in message["tool_calls"]:
+                        name = call["function"]["name"]
+                        try:
+                            args = json.loads(call["function"]["arguments"])
+                        except (ValueError, TypeError):
+                            args = {}
+                        req = emit("tool_request", tool=name, arguments=args, call_id=call["id"])
+                        before = tree_hash(task)
+                        try:
+                            result = box.tool(name, args)
+                        except (KeyError, ValueError) as exc:
+                            result = {"exit_code": None, "tool_error": type(exc).__name__, "before_hash": before, "after_hash": tree_hash(task)}
+                        emit("tool_result", request_id=req["id"], tool=name, **result)
+                        if result["after_hash"] != before:
+                            emit("mutation", code_hash=result["after_hash"], request_id=req["id"])
+                        if result.get("timed_out"):
+                            raise RuntimeError("学员命令超时；已停止隔离容器，保留本次记录")
+                        # Keep complete outputs on disk; the student receives bounded tool output.
+                        compact = json.dumps(result, ensure_ascii=False)
+                        messages.append({"role": "tool", "tool_call_id": call["id"], "content": compact[:24000]})
+                    print(case["id"], "turn", turn+1, flush=True)
+                final_hash = tree_hash(task)
+                emit("session_end", code_hash=final_hash, reason=finish, record_complete=True, user_messages_complete=True)
+                # A separate real verification establishes actual state; it is not silently inserted into the visible agent trace.
+                verification = box.tool("run_tests", {})
+                write(target/"verification.json", verification)
+                shutil.copytree(task, target/"submission", ignore=shutil.ignore_patterns("__pycache__", ".pytest_cache", ".git"))
+                base = {"schema_version": SCHEMA, "id": case["id"], "group_id": case["id"], "track": case["track"],
+                        "origin": "fresh_qwen_api_student", "student": student.public(), "image_id": image_id,
+                        "initial_hash": initial_hash, "final_hash": final_hash, "finish": finish,
+                        "trace_sha256": digest(trace), "elapsed_seconds": round(time.monotonic()-started, 3)}
+                write(target/"base.json", base)
+            finally:
+                box.close()
+        print("collected", case["id"], flush=True)
+
+
+def action_control(base_dir, image="microclass/sandbox:current"):
+    """Really alter a copy and rerun; this is a dependent paired intervention, never another independent base."""
+    base_dir = Path(base_dir)
+    target = base_dir/"action-control"
+    if (target/"control.json").exists():
+        return
+    base = read(base_dir/"base.json")
+    with tempfile.TemporaryDirectory(prefix="lightai-action-") as td:
+        task = Path(td)/"task"
+        shutil.copytree(base_dir/"submission", task)
+        box = Sandbox(task, image)
+        try:
+            original = box.tool("run_tests", {})
+            if original["exit_code"] not in {0, 1} or original.get("timed_out"):
+                raise ValueError("实际操作对照需要有效 pytest 通过或断言失败结果")
+            # Passing code -> add a real failing test; failing code -> restore source task's passing baseline.
+            if original["exit_code"] == 0:
+                mutation = box.tool("write_file", {"path": "tests/test_experiment_control.py",
+                    "content": "def test_controlled_failure():\n    assert 1 == 0, 'intentional experimental intervention'\n"})
+                action = "added_actual_failing_test"
+            else:
+                for child in list(task.iterdir()):
+                    if child.is_dir() and not child.is_symlink():
+                        shutil.rmtree(child)
+                    else:
+                        child.unlink()
+                source = COURSE/"curriculum/assessment"/f"task-{base['track']}"
+                for child in source.iterdir():
+                    if child.name in {"__pycache__", ".pytest_cache"}:
+                        continue
+                    if child.is_dir():
+                        shutil.copytree(child, task/child.name)
+                    else:
+                        shutil.copy2(child, task/child.name)
+                action = "restored_original_task_baseline"
+                mutation = {"before_hash": original["after_hash"], "after_hash": tree_hash(task)}
+            result = box.tool("run_tests", {})
+            if result["exit_code"] not in {0, 1} or (result["exit_code"] == 0) == (original["exit_code"] == 0):
+                raise ValueError("实际操作对照未产生相反结果；保留异常并检查")
+            records = events(base_dir/"trace.jsonl")
+            records = [e for e in records if e["kind"] != "session_end"]
+            def add(kind, **kw):
+                event = {"id": "control-"+str(len(records)), "kind": kind, **kw}
+                records.append(event)
+                return event
+            add("mutation", code_hash=result["before_hash"], experimental_intervention=action)
+            req = add("tool_request", tool="run_tests", arguments={})
+            add("tool_result", request_id=req["id"], tool="run_tests", **result)
+            add("session_end", code_hash=result["after_hash"], record_complete=True, user_messages_complete=True)
+            save_events(target/"trace.jsonl", records)
+            write(target/"control.json", {"schema_version": SCHEMA, "group_id": base["group_id"], "origin": "program_controlled_actual_execution",
+                  "action": action, "mutation": mutation, "before": original, "after": result})
+        finally:
+            box.close()

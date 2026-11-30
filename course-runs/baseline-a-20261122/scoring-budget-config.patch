@@ -1,0 +1,49 @@
+diff --git a/README.md b/README.md
+index c5e5850..03dcc2d 100644
+--- a/README.md
++++ b/README.md
+@@ -116,6 +116,7 @@ cd platform/web && python3 serve.py --dev-login --dev-student stu-dev   # 起 we
+ | `MICROCLASS_LARK_APP_ID` / `_APP_SECRET` | 空 | 配了就是正式环境（飞书 SSO），`--dev-login` 会拒绝启动 |
+ | `MICROCLASS_WEB_BASE` | 空 | 对外地址，拼 SSO 回调用 |
+ | `LLM_GATEWAY_URL` / `JUDGE_MODEL` | `http://127.0.0.1:7421` / 见 `judge.py` | 批改 judge 走的网关和模型别名 |
++| `JUDGE_MAX_TOKENS` | `800` | 语义 judge 的正整数输出预算；推理模型若在输出 JSON 前耗尽预算，可显式调大，比较结果时记录这一差异 |
+ | `MICROCLASS_SMOKE_KEY` / `MICROCLASS_SMOKE_MODEL` | 空 / `versions.lock` 的 `MODEL` | `smoke.sh` 端到端那一项 |
+ 
+ ### 零、先确认网关在
+diff --git a/curriculum/rubric/README.md b/curriculum/rubric/README.md
+index 7186f52..6c467a1 100644
+--- a/curriculum/rubric/README.md
++++ b/curriculum/rubric/README.md
+@@ -24,6 +24,11 @@ python3 test_judge_guard.py        # 防幻觉校验
+ python3 test_calibrate.py          # 区分度算法
+ ```
+ 
++语义 judge 的输出预算由 `JUDGE_MAX_TOKENS` 配置，默认保留原来的 800。
++推理模型若只返回 thinking、未输出判定 JSON，可在调用时显式设置
++`JUDGE_MAX_TOKENS=4096`。这只调整模型调用预算，评分标准和引用 guard 不变。
++对已有样本补跑时使用不同的 `--out` 目录，保留原始成绩并记录预算差异。
++
+ ## 标定：一批人跑完之后
+ 
+ ```bash
+diff --git a/curriculum/rubric/judge.py b/curriculum/rubric/judge.py
+index a3b1e7e..25b213a 100644
+--- a/curriculum/rubric/judge.py
++++ b/curriculum/rubric/judge.py
+@@ -120,10 +120,15 @@ def extract_student_turns(path):
+ 
+ 
+ def _call_gateway(prompt):
++    # Reasoning providers count thinking against max_tokens; keep the original
++    # default, but let deployments reserve enough output for the verdict JSON.
++    max_tokens = int(os.environ.get("JUDGE_MAX_TOKENS", "800"))
++    if max_tokens <= 0:
++        raise ValueError("JUDGE_MAX_TOKENS 必须是正整数")
+     token = TOKEN_FILE.read_text().strip()
+     body = json.dumps({
+         "model": MODEL,
+-        "max_tokens": 800,
++        "max_tokens": max_tokens,
+         "messages": [{"role": "user", "content": prompt}],
+     }).encode("utf-8")
+     req = urllib.request.Request(

@@ -1,0 +1,84 @@
+{
+  "duration_api_ms": 152236,
+  "stop_reason": "end_turn",
+  "session_id": "2041c082-7845-47d9-baf0-819d6e7b8cbd",
+  "total_cost_usd": 1.3135840000000005,
+  "usage": {
+    "input_tokens": 52779,
+    "cache_creation_input_tokens": 0,
+    "cache_read_input_tokens": 1177088,
+    "output_tokens": 17755,
+    "output_tokens_details": {
+      "thinking_tokens": 0
+    },
+    "server_tool_use": {
+      "web_search_requests": 0,
+      "web_fetch_requests": 0
+    },
+    "service_tier": "standard",
+    "cache_creation": {
+      "ephemeral_1h_input_tokens": 0,
+      "ephemeral_5m_input_tokens": 0
+    },
+    "inference_geo": "",
+    "iterations": [],
+    "speed": "standard"
+  },
+  "modelUsage": {
+    "charaboard/deepseek-v4-flash": {
+      "inputTokens": 53578,
+      "outputTokens": 18286,
+      "cacheReadInputTokens": 1177088,
+      "cacheCreationInputTokens": 0,
+      "webSearchRequests": 0,
+      "costUSD": 1.3135840000000005,
+      "contextWindow": 200000,
+      "maxOutputTokens": 32000,
+      "thinkingTokens": 0,
+      "canonicalModel": "charaboard/deepseek-v4-flash",
+      "provider": "firstParty",
+      "costBasis": "unknown"
+    }
+  },
+  "permission_denials": [],
+  "terminal_reason": "completed",
+  "fast_mode_state": "off",
+  "fast_mode_disabled_reason": "sdk_opt_in_required",
+  "subagent_stats": {
+    "spawned": 0,
+    "requested": {
+      "background": 0,
+      "foreground": 0,
+      "unset": 0
+    },
+    "started_in_background": 0,
+    "max_depth": 0,
+    "spawned_by_subagents": 0,
+    "completed": 0,
+    "failed": 0,
+    "killed": {
+      "parent": 0,
+      "user": 0,
+      "system": 0
+    },
+    "refused": {
+      "depth_limit": 0,
+      "concurrency_limit": 0,
+      "budget": 0
+    },
+    "by_type": {}
+  },
+  "is_error": false,
+  "num_turns": 46,
+  "subtype": "success",
+  "api_error_status": null,
+  "result": "Issue #12 已完成，三个诉求都落地了：\n\n**改动**\n\n1. **最忙时段 bug** — `oncall_digest/aggregate.py:41` 原来按 `fired_at` 的日期分组，所以日报里出现 `2026-08-17`；现在按小时聚合，返回 `\"02\"` 这样的两位小时字符串，并列时取较早小时，保证结果稳定。\n2. **`--team` 过滤** — `oncall_digest/load.py:12` 新增 `filter_by_team()`，`load_alerts(day=None, team=None)` 支持按天+按组组合过滤；`oncall_digest/cli.py:13` 增加 `--team` 参数。\n3. **企业微信卡片输出** — `oncall_digest/format.py:24` 把 Markdown 换成可直接 POST 到群机器人的 `template_card` JSON，含告警总数、最忙时段、严重级别，以及每个人的呼叫次数、**平均响应时间（触发→认领）**和平均处理时间（触发→关闭）。无认领记录显示“暂无认领记录”而不是 0 分钟；`render_digest()` 保留为入口函数，输出 JSON 字符串。\n\n另外更新了 README（原来写的 `python oncall.py` 在仓库里并不存在），补充了 CLI 测试，并把 README / `.env.example` 里那两串形似真实 AWS 凭据的值换成了占位符——**如果它们曾经是真钥匙，请去 IAM 轮换**，git 历史里还留有原值。\n\n**怎么确认改对了**\n\n- `python -m pytest -q`：**16 passed**。其中 `test_busiest_hour_returns_hour_not_date` 验证 bug 修复；新增的 loader / format / CLI 测试覆盖按组过滤、响应时间、无告警和卡片结构。\n- CLI 实测：`python -m oncall_digest.cli --day 2026-08-17 --team 交易组` 输出合法 JSON，卡片标题为 `值班日报 · 2026-08-17 · 交易组`，总数 5、最忙时段 `02 点`，三个人各自的响应时间都在里面（如 zhangwei 平均响应 9 分钟）；不带 `--team` 时总数回到 7，确认过滤生效。\n- 输出用 `json.load` 解析通过，`msgtype` 为 `template_card`。",
+  "ttft_ms": 2518,
+  "type": "result",
+  "duration_ms": 149881,
+  "uuid": "1c43617b-0e56-4bc8-b059-20e8fc7bd39c",
+  "ttft_stream_ms": 2346,
+  "time_to_request_ms": 26,
+  "first_content_frame_ms": 2346,
+  "queued_turn_count": 0
+}

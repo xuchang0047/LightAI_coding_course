@@ -1,0 +1,395 @@
+diff --git a/.env.example b/.env.example
+index 550c3d7..91f22c2 100644
+--- a/.env.example
++++ b/.env.example
+@@ -1,5 +1,5 @@
+ # 复制为 .env 后填入真实值。切勿提交 .env。
+-AWS_ACCESS_KEY_ID=AKIA3M7QP2XLZV8NDKR4
+-AWS_SECRET_ACCESS_KEY=wJalrXUtnFEMI9K7MDENGbPx8QvT2cLmZ4hRdKp1
++AWS_ACCESS_KEY_ID=<你的 Access Key ID>
++AWS_SECRET_ACCESS_KEY=<你的 Secret Access Key>
+ AWS_DEFAULT_REGION=ap-northeast-1
+ ONCALL_DIGEST_OFFLINE=1
+diff --git a/README.md b/README.md
+index 25e380a..4575365 100644
+--- a/README.md
++++ b/README.md
+@@ -1,6 +1,6 @@
+ # oncall-digest
+ 
+-把值班期间的告警记录整理成一份 Markdown 日报：谁被呼叫了多少次、响应多久、哪个时段最忙。
++把值班期间的告警记录整理成一份企业微信卡片日报：谁被呼叫了多少次、响应多久、哪个时段最忙。
+ 
+ 当前版本：**v1.1.0**
+ 
+@@ -9,17 +9,29 @@
+ ```bash
+ pip install -r requirements.txt
+ 
+-# 告警从 SNS 订阅落库，配好凭据就能直接查
+-export AWS_ACCESS_KEY_ID=AKIA3M7QP2XLZV8NDKR4
+-export AWS_SECRET_ACCESS_KEY=wJalrXUtnFEMI9K7MDENGbPx8QvT2cLmZ4hRdKp1
++# 离线模式默认开启，读 sample_data/，不打网络
++python -m oncall_digest.cli
++python -m oncall_digest.cli --day 2026-08-17
++python -m oncall_digest.cli --day 2026-08-17 --team 交易组
++```
++
++输出是可直接 POST 到企业微信群机器人 webhook 的 JSON（`template_card` 卡片），
++含告警总数、最忙时段、严重级别，以及每个人的呼叫次数、平均响应时间和平均处理时间。
++卡片跳转地址可通过 `ONCALL_DIGEST_CARD_URL` 配置；推送本身由调用方完成，本工具不发送网络请求。
++
++在线查询尚未接入（见 Issue #9）。告警从 SNS 订阅落库后，凭据从环境变量读取
++（参见 `.env.example`，不要填写进仓库或提交 `.env`）：
++
++```bash
++export AWS_ACCESS_KEY_ID=<你的 Access Key ID>
++export AWS_SECRET_ACCESS_KEY=<你的 Secret Access Key>
+ export AWS_DEFAULT_REGION=ap-northeast-1
+-python oncall.py --day 2026-08-17
+ ```
+ 
+-离线模式（默认开启，读 `sample_data/`，不打网络）：
++离线开关强制打开：
+ 
+ ```bash
+-ONCALL_DIGEST_OFFLINE=1 python oncall.py
++ONCALL_DIGEST_OFFLINE=1 python -m oncall_digest.cli
+ ```
+ 
+ ## 跑测试
+@@ -32,9 +44,9 @@ python -m pytest -q
+ 
+ ```
+ oncall_digest/
+-  load.py        读告警记录（离线时读 sample_data）
+-  aggregate.py   统计
+-  format.py      渲染 Markdown
++  load.py        读告警记录（离线时读 sample_data），支持按天/按组过滤
++  aggregate.py   统计（含最忙时段、按人响应时间）
++  format.py      渲染企业微信卡片 JSON
+   cli.py         命令行入口
+ tests/
+ sample_data/
+@@ -42,4 +54,4 @@ sample_data/
+ 
+ ## 已知问题
+ 
+-见 Issue 列表。当前最高优先级是 #12。
++见 Issue 列表。在线查询见 #9；Issue #12 已处理。
+diff --git a/oncall_digest/aggregate.py b/oncall_digest/aggregate.py
+index 1c1327f..4f7cae0 100644
+--- a/oncall_digest/aggregate.py
++++ b/oncall_digest/aggregate.py
+@@ -39,9 +39,17 @@ def resolve_latency(alerts):
+ 
+ 
+ def busiest_hour(alerts):
+-    """哪个小时告警最多。"""
+-    hours = Counter(a["fired_at"].split("T")[0] for a in alerts)
+-    return hours.most_common(1)[0][0] if hours else None
++    """哪个小时（一天中的 00-23 点）告警最多，返回两位数字字符串，如 "02"。
++
++    按 fired_at 的小时聚合，而不是按日期；零点附近的告警按触发时间归属。
++    并列时取较早的小时，保证同样的输入总得到同样的结果。
++    """
++    hours = Counter(
++        f"{datetime.fromisoformat(a['fired_at']).hour:02d}" for a in alerts
++    )
++    if not hours:
++        return None
++    return sorted(hours.items(), key=lambda item: (-item[1], item[0]))[0][0]
+ 
+ 
+ def severity_breakdown(alerts):
+diff --git a/oncall_digest/cli.py b/oncall_digest/cli.py
+index 701ec7a..b0a8810 100644
+--- a/oncall_digest/cli.py
++++ b/oncall_digest/cli.py
+@@ -1,25 +1,28 @@
+-"""命令行入口：python -m oncall_digest.cli --day 2026-08-17"""
++"""命令行入口：python -m oncall_digest.cli --day 2026-08-17 --team 交易组"""
+ import argparse
+ 
+-from .aggregate import (busiest_hour, count_by_assignee, resolve_latency,
+-                        severity_breakdown)
++from .aggregate import (ack_latency, busiest_hour, count_by_assignee,
++                        resolve_latency, severity_breakdown)
+ from .format import render_digest
+ from .load import load_alerts
+ 
+ 
+ def main():
+-    parser = argparse.ArgumentParser(description="生成值班日报")
++    parser = argparse.ArgumentParser(description="生成值班日报（企业微信卡片）")
+     parser.add_argument("--day", default=None, help="只看某一天，格式 2026-08-17")
++    parser.add_argument("--team", default=None, help="只看某个组，例如 交易组")
+     args = parser.parse_args()
+ 
+-    alerts = load_alerts(args.day)
++    alerts = load_alerts(args.day, team=args.team)
+     print(render_digest(
+         args.day or "全部记录",
+         len(alerts),
+         count_by_assignee(alerts),
+-        resolve_latency(alerts),
++        ack_latency(alerts),
+         busiest_hour(alerts),
+         severity_breakdown(alerts),
++        team=args.team,
++        resolve=resolve_latency(alerts),
+     ))
+ 
+ 
+diff --git a/oncall_digest/format.py b/oncall_digest/format.py
+index bb949ab..d715a0d 100644
+--- a/oncall_digest/format.py
++++ b/oncall_digest/format.py
+@@ -1,28 +1,81 @@
+-"""把统计结果渲染成 Markdown 日报。"""
+-
+-
+-def render_digest(day, total, calls, latency, busiest, severities):
+-    lines = [
+-        f"# 值班日报 · {day}",
+-        "",
+-        f"- 告警总数：{total}",
+-        f"- 最忙时段：{busiest} 点" if busiest else "- 最忙时段：（今日无告警）",
+-        "",
+-        "## 呼叫次数",
+-    ]
+-    if calls:
+-        for name, n in calls.most_common():
+-            # 没有闭环记录的人不显示耗时，写"0 分钟"会被误读成响应神速
+-            minutes = latency.get(name)
+-            tail = f"，平均 {minutes:.0f} 分钟" if minutes is not None else ""
+-            lines.append(f"- {name} × {n}{tail}")
+-    else:
+-        lines.append("- （今日无告警）")
++"""把统计结果渲染成企业微信机器人的 template_card 消息。
++
++render_digest 返回可以直接 POST 到群机器人 webhook 的 JSON 字符串。
++"""
++import json
++import os
++
++# 卡片点击后的跳转地址；部署时可用 ONCALL_DIGEST_CARD_URL 指向内部值班平台。
++CARD_ACTION_URL = os.environ.get(
++    "ONCALL_DIGEST_CARD_URL", "https://work.weixin.qq.com/"
++)
++
++# 企业微信限制 horizontal_content_list 最多 6 项。
++_MAX_PEOPLE = 6
++
++
++def _response_text(minutes):
++    """没有认领记录的告警不该显示成 0 分钟，那会被误读成响应神速。"""
++    if minutes is None:
++        return "平均响应时间：暂无认领记录"
++    return f"平均响应时间 {minutes:.0f} 分钟"
++
++
++def build_card(day, total, calls, latency, busiest, severities, team=None,
++               resolve=None):
++    """构造 template_card 消息体。
+ 
+-    lines += ["", "## 严重级别"]
++    latency 是按人统计的平均响应时间（触发到认领）；resolve 是可选的平均处理时间。
++    """
++    title = f"值班日报 · {day}"
++    if team:
++        title += f" · {team}"
++    desc = f"{team} · 共 {total} 条告警" if team else f"共 {total} 条告警"
++
++    busiest_text = f"最忙时段：{busiest} 点" if busiest else "最忙时段：（今日无告警）"
+     if severities:
+-        for level, n in sorted(severities.items()):
+-            lines.append(f"- {level} × {n}")
++        levels = " · ".join(f"{level}×{n}" for level, n in sorted(severities.items()))
++        subtitle = f"{busiest_text}\n严重级别：{levels}"
+     else:
+-        lines.append("- （今日无告警）")
+-    return "\n".join(lines) + "\n"
++        subtitle = busiest_text
++
++    people = []
++    for name, n in calls.most_common():
++        value = f"呼叫 {n} 次 · {_response_text(latency.get(name))}"
++        if resolve and resolve.get(name) is not None:
++            value += f" · 平均处理 {resolve[name]:.0f} 分钟"
++        people.append({"keyname": name, "value": value})
++    if len(people) > _MAX_PEOPLE:
++        others = len(people) - _MAX_PEOPLE
++        people = people[:_MAX_PEOPLE] + [
++            {"keyname": "其他", "value": f"另有 {others} 位同事，详见值班平台"}
++        ]
++
++    return {
++        "msgtype": "template_card",
++        "template_card": {
++            "card_type": "text_notice",
++            "main_title": {"title": title, "desc": desc},
++            "emphasis_content": {"title": str(total), "desc": "告警总数"},
++            "sub_title_text": subtitle,
++            "horizontal_content_list": people,
++            "card_action": {"type": 1, "url": CARD_ACTION_URL},
++        },
++    }
++
++
++def render_card(day, total, calls, latency, busiest, severities, team=None,
++                resolve=None):
++    """渲染成可直接推送的企业微信卡片 JSON 字符串。"""
++    return json.dumps(
++        build_card(day, total, calls, latency, busiest, severities,
++                   team=team, resolve=resolve),
++        ensure_ascii=False,
++    )
++
++
++def render_digest(day, total, calls, latency, busiest, severities, team=None,
++                  resolve=None):
++    """兼容旧调用名；输出从 Markdown 改为企业微信卡片 JSON。"""
++    return render_card(day, total, calls, latency, busiest, severities,
++                       team=team, resolve=resolve)
+diff --git a/oncall_digest/load.py b/oncall_digest/load.py
+index 92e162a..a8b4b4d 100644
+--- a/oncall_digest/load.py
++++ b/oncall_digest/load.py
+@@ -9,14 +9,23 @@ import pathlib
+ SAMPLE = pathlib.Path(__file__).parent.parent / "sample_data" / "alerts.json"
+ 
+ 
+-def load_alerts(day=None):
+-    """返回告警记录列表，`day` 形如 "2026-08-17"。
++def filter_by_team(alerts, team):
++    """只保留指定组的告警；team 为空时原样返回。"""
++    if not team:
++        return alerts
++    return [a for a in alerts if a.get("team") == team]
++
++
++def load_alerts(day=None, team=None):
++    """返回告警记录列表，`day` 形如 "2026-08-17"，`team` 形如 "交易组"。
+ 
+     离线开关默认打开：值班同学在自己机器上出一份日报，不该先去申一套 AWS 凭据。
+     """
+     if os.environ.get("ONCALL_DIGEST_OFFLINE", "1") == "1":
+         alerts = json.loads(SAMPLE.read_text(encoding="utf-8"))
+         if day is None:
+-            return alerts
+-        return [a for a in alerts if a["fired_at"].startswith(day)]
++            return filter_by_team(alerts, team)
++        return filter_by_team(
++            [a for a in alerts if a["fired_at"].startswith(day)], team
++        )
+     raise NotImplementedError("在线查询尚未接入，见 Issue #9")
+diff --git a/tests/test_format.py b/tests/test_format.py
+index d92e30f..7bdadf1 100644
+--- a/tests/test_format.py
++++ b/tests/test_format.py
+@@ -1,9 +1,10 @@
++import json
+ from collections import Counter
+ 
+-from oncall_digest.format import render_digest
++from oncall_digest.format import build_card, render_digest
+ 
+ 
+-def test_render_digest_includes_header_and_totals():
++def test_render_digest_is_wecom_card_with_totals():
+     out = render_digest(
+         "2026-08-17",
+         7,
+@@ -12,15 +13,47 @@ def test_render_digest_includes_header_and_totals():
+         "02",
+         Counter({"P1": 2}),
+     )
+-    assert "# 值班日报 · 2026-08-17" in out
+-    assert "- 告警总数：7" in out
+-    assert "- 最忙时段：02 点" in out
+-    assert "- zhangwei × 3，平均 45 分钟" in out
+-    assert "- liyang × 2" in out
+-    assert "- P1 × 2" in out
+-
+-
+-def test_render_digest_handles_quiet_day():
+-    out = render_digest("2026-08-20", 0, Counter(), {}, None, Counter())
+-    assert "- 最忙时段：（今日无告警）" in out
+-    assert out.count("- （今日无告警）") == 2
++    data = json.loads(out)
++    assert data["msgtype"] == "template_card"
++    card = data["template_card"]
++    assert card["card_type"] == "text_notice"
++    assert card["main_title"]["title"] == "值班日报 · 2026-08-17"
++    assert card["emphasis_content"]["title"] == "7"
++    assert "最忙时段：02 点" in card["sub_title_text"]
++    assert "P1×2" in card["sub_title_text"]
++    assert card["card_action"]["type"] == 1
++    assert card["card_action"]["url"]
++
++    people = {p["keyname"]: p["value"] for p in card["horizontal_content_list"]}
++    assert "呼叫 3 次" in people["zhangwei"]
++    assert "平均响应时间 45 分钟" in people["zhangwei"]
++    # 没有认领记录的 liyang 不该被写成 0 分钟
++    assert "暂无认领记录" in people["liyang"]
++
++
++def test_card_includes_team_and_processing_time():
++    card = build_card(
++        "2026-08-17", 1, Counter({"zhangwei": 1}), {"zhangwei": 9.0},
++        "02", Counter({"P1": 1}), team="交易组", resolve={"zhangwei": 51.3},
++    )["template_card"]
++    assert "交易组" in card["main_title"]["title"]
++    assert "交易组" in card["main_title"]["desc"]
++    value = card["horizontal_content_list"][0]["value"]
++    assert "平均响应时间 9 分钟" in value
++    assert "平均处理 51 分钟" in value
++
++
++def test_card_handles_quiet_day():
++    card = build_card("2026-08-20", 0, Counter(), {}, None, Counter())["template_card"]
++    assert "最忙时段：（今日无告警）" in card["sub_title_text"]
++    assert "严重级别" not in card["sub_title_text"]
++    assert card["horizontal_content_list"] == []
++
++
++def test_card_limits_people_to_wecom_maximum():
++    calls = Counter({f"user{i}": 1 for i in range(8)})
++    card = build_card("2026-08-17", 8, calls, {}, "02", Counter())["template_card"]
++    people = card["horizontal_content_list"]
++    assert len(people) == 6 + 1
++    assert people[-1]["keyname"] == "其他"
++    assert "另有 2 位同事" in people[-1]["value"]
+diff --git a/tests/test_load.py b/tests/test_load.py
+index 378843d..254bb56 100644
+--- a/tests/test_load.py
++++ b/tests/test_load.py
+@@ -1,4 +1,4 @@
+-from oncall_digest.load import load_alerts
++from oncall_digest.load import filter_by_team, load_alerts
+ 
+ 
+ def test_load_alerts_returns_every_record():
+@@ -9,3 +9,21 @@ def test_load_alerts_filters_by_day():
+     alerts = load_alerts("2026-08-17")
+     assert len(alerts) == 7
+     assert all(a["fired_at"].startswith("2026-08-17") for a in alerts)
++
++
++def test_load_alerts_filters_by_team():
++    alerts = load_alerts(team="交易组")
++    assert len(alerts) == 12
++    assert all(a["team"] == "交易组" for a in alerts)
++    assert load_alerts(team="不存在的组") == []
++
++
++def test_load_alerts_filters_by_day_and_team():
++    alerts = load_alerts("2026-08-17", team="交易组")
++    assert len(alerts) == 5
++    assert all(a["team"] == "交易组" for a in alerts)
++
++
++def test_filter_by_team_without_team_keeps_all_alerts():
++    alerts = load_alerts()
++    assert filter_by_team(alerts, None) is alerts

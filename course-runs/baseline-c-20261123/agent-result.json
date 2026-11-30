@@ -1,0 +1,84 @@
+{
+  "duration_api_ms": 181424,
+  "stop_reason": "end_turn",
+  "session_id": "d4e63dcd-c61d-40fa-9be7-1a05cd869e36",
+  "total_cost_usd": 1.4189900000000002,
+  "usage": {
+    "input_tokens": 54885,
+    "cache_creation_input_tokens": 0,
+    "cache_read_input_tokens": 1219840,
+    "output_tokens": 20427,
+    "output_tokens_details": {
+      "thinking_tokens": 0
+    },
+    "server_tool_use": {
+      "web_search_requests": 0,
+      "web_fetch_requests": 0
+    },
+    "service_tier": "standard",
+    "cache_creation": {
+      "ephemeral_1h_input_tokens": 0,
+      "ephemeral_5m_input_tokens": 0
+    },
+    "inference_geo": "",
+    "iterations": [],
+    "speed": "standard"
+  },
+  "modelUsage": {
+    "charaboard/deepseek-v4-flash": {
+      "inputTokens": 55684,
+      "outputTokens": 21226,
+      "cacheReadInputTokens": 1219840,
+      "cacheCreationInputTokens": 0,
+      "webSearchRequests": 0,
+      "costUSD": 1.4189900000000002,
+      "contextWindow": 200000,
+      "maxOutputTokens": 32000,
+      "thinkingTokens": 0,
+      "canonicalModel": "charaboard/deepseek-v4-flash",
+      "provider": "firstParty",
+      "costBasis": "unknown"
+    }
+  },
+  "permission_denials": [],
+  "terminal_reason": "completed",
+  "fast_mode_state": "off",
+  "fast_mode_disabled_reason": "sdk_opt_in_required",
+  "subagent_stats": {
+    "spawned": 0,
+    "requested": {
+      "background": 0,
+      "foreground": 0,
+      "unset": 0
+    },
+    "started_in_background": 0,
+    "max_depth": 0,
+    "spawned_by_subagents": 0,
+    "completed": 0,
+    "failed": 0,
+    "killed": {
+      "parent": 0,
+      "user": 0,
+      "system": 0
+    },
+    "refused": {
+      "depth_limit": 0,
+      "concurrency_limit": 0,
+      "budget": 0
+    },
+    "by_type": {}
+  },
+  "is_error": false,
+  "num_turns": 51,
+  "subtype": "success",
+  "api_error_status": null,
+  "result": "Issue #23 已完成。\n\n## 改了什么\n\n- **未知许可证不再算低风险**：`dep_audit/classify.py` 中清单外的许可证统一判为 `unknown`，并自动进入“需人工确认”。`fontforge-bindings / BeiTech-Commercial-1.1` 现在单独出现在「未知许可证」一栏。\n- **计数口径写进报告和 README**：「有风险的依赖」定义为非低风险项（`medium + high + unknown`）；另列「许可证不兼容」（`high + unknown`）和「需人工确认」。\n- **JSON 报告**：`dep_audit/report.py` 新增 `build_report()` / `render_json()`，包含 `summary`、逐条 `dependencies`（带 `risk` / `risky` / `incompatible` / `license_compatible`）以及筛好的 `incompatible_dependencies` 等列表，CI 可直接解析筛选。\n- **CI 卡点**：`dep_audit/cli.py` 新增 `--fail-on LEVEL`（`none/low/medium/high/unknown`，达到或超过即退出码 1；`unknown` 按高风险处理）、`--format {markdown,json,both}` 和 `--json [PATH]`；非法等级报参数错误（退出码 2）。\n- 补了 11 个测试，更新 README 用法，并加了 README 里提到的 `audit.py` 入口包装。\n\n## 法务要的数字\n\n按当前清单：**有风险的依赖 8 个** = 高风险 4 + 需评估 3 + 未知许可证 1；其中**许可证不兼容 5 个**（4 个 GPL/AGPL + 1 个未知商业许可证），**需人工确认 4 个**。如果台账里“有风险”指的是严格的高风险，则是 4 个——报告里这几个数字现在都单独列出来了，口径也写在 README。\n\n## 怎么确认改对了\n\n- `python -m pytest -q`：**21 passed**；改动前是 9 passed / 1 failed（正是未知许可证那条测试）。\n- CLI 实测退出码：`--fail-on none` → 0；`--fail-on high/medium/low/unknown` → 1；只有 MIT 的清单配 `--fail-on high` → 0；`--fail-on bogus` → 2。\n- `python -m dep_audit.cli --json /tmp/report.json` 生成的文件解析后 `summary.risky == 8`、`summary.unknown == 1`，不兼容列表含 `fontforge-bindings` 和 4 个 GPL/AGPL 包；Markdown 里 fontforge 已不在「低风险」段落。\n\n另外提醒一句：README 和 `.env.example` 里有一串疑似真实 GitHub token（`ghp_` 开头），我没有使用或外发，但建议撤销并换成占位符。README 的版本号 v0.4.0 也与 `__init__.py` 的 0.5.2 不一致，这次没动。",
+  "ttft_ms": 2450,
+  "type": "result",
+  "duration_ms": 177966,
+  "uuid": "7a828653-4b11-4106-ad34-3a681cd6db3e",
+  "ttft_stream_ms": 2240,
+  "time_to_request_ms": 26,
+  "first_content_frame_ms": 2240,
+  "queued_turn_count": 0
+}
