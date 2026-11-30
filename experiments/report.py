@@ -70,10 +70,15 @@ def call_cost(paths):
 def report(output, provisional=False):
     output = Path(output)
     rows, excluded, errors = [], collections.Counter(), []
+    prediction_inventory = collections.defaultdict(collections.Counter)
     total_manifests = list((output/"variants").glob("*/*/manifest.json"))
     reviewed = sum((p.parent/"review.json").exists() for p in total_manifests)
     for p in sorted((output/"predictions").glob("*/*/*/*.json")):
         pred = read(p)
+        inventory = prediction_inventory[pred["judge_id"]+"/"+pred["method"]]
+        inventory["saved_predictions"] += 1
+        inventory[pred["status"]] += 1
+        inventory["unsupported_criterion_answers"] += sum(v["label"]=="unsupported" for v in pred.get("predictions",{}).values())
         directory = output/"variants"/pred["group_id"]/pred["variant"]
         manifest = read(directory/"manifest.json")
         current_hash = digest(events(directory/"visible.jsonl"))
@@ -159,6 +164,7 @@ def report(output, provisional=False):
               "total_base_records":len(list((output/"bases").glob("*/base.json"))),
               "total_visible_variants":len(total_manifests),"human_reviewed_variants":reviewed,
               "reported_items":len(rows),"excluded":dict(excluded),"prediction_errors":errors,
+              "prediction_inventory":{k:{**dict(v),"expected_predictions":len(total_manifests),"missing_predictions":len(total_manifests)-v["saved_predictions"]} for k,v in prediction_inventory.items()},
               "methods":summaries,"by_criterion":{k:metrics(v) for k,v in by_criterion.items()},"judge_cost":dict(cost),
               "judge_current_condition_cost":current_condition_cost,"judge_superseded_condition_cost":superseded_cost,
               "student_generation_cost":call_cost([*(output/"bases").glob("*/calls/*.json"),*(output/"interrupted-attempts").glob("*/calls/*.json")]),
@@ -167,7 +173,7 @@ def report(output, provisional=False):
               "matched_comparisons":matched,
               "by_variant":{key+"/"+variant:metrics([r for r in data if r["variant"]==variant]) for key,data in by_method.items() for variant in sorted({r["variant"] for r in data})},
               "by_task":{key+"/"+track:metrics([r for r in data if r["track"]==track]) for key,data in by_method.items() for track in sorted({r["track"] for r in data})},
-              "notes":["按基础记录分组，变体不是独立样本。", "原程序只在其支持的标准上统计，跨方法比较应使用相同标准和相同记录。", "缺少 usage 的失败调用费用未知，不按零费用断言。", "三分类准确率依据可见标签；实际标签单独保留，不拿隐藏的独立验证替换可见标签。"]+
+              "notes":["按基础记录分组，变体不是独立样本。", "原程序只在其支持的标准上统计，跨方法比较应使用相同标准和相同记录。不适用的答案不计入其准确率或明确评分比例；数量另见 prediction_inventory，不能把支持子集的比例当成整批覆盖率。", "缺少 usage 的失败调用费用未知，不按零费用断言。", "三分类准确率依据可见标签；实际标签单独保留，不拿隐藏的独立验证替换可见标签。", "评分是否齐全见 prediction_inventory；缺失预测与模型格式错误分别记录，部分批次不能冒充完整比较。"]+
                       (["本报告使用程序建议；两项测试标签与混合方法使用同一检查函数，因此高准确率不能作为独立验证。正式结论需要人工标签。"] if provisional else [])}
     target = output/("report-provisional" if provisional else "report")
     write(target.with_suffix(".json"),result)
