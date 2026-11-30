@@ -1,0 +1,44 @@
+{
+  "id": "1d309dab-0fd2-48cc-9088-7e81ee8d329e",
+  "role": "student",
+  "base_url": "https://maas.qianwenaiapi.com/compatible-mode/v1",
+  "model": "deepseek-v4.1-flash",
+  "max_tokens": 4096,
+  "reasoning_effort": "low",
+  "input_sha256": "470d9e84e188b13f835cbdc9908d969c4e31836ec2cda81b1afb47e62aa0c34f",
+  "started_at": 1796033916.51714,
+  "status": "ok",
+  "response_id": "chatcmpl-004c9291-7b6d-9a23-8cf6-ec8a36f17dda",
+  "returned_model": "deepseek-v4.1-flash",
+  "finish_reason": "tool_calls",
+  "usage": {
+    "prompt_tokens": 22161,
+    "total_tokens": 23011,
+    "completion_tokens": 850,
+    "prompt_tokens_details": {
+      "cached_tokens": 21760,
+      "image_tokens": 0,
+      "text_tokens": 22161
+    },
+    "completion_tokens_details": {
+      "text_tokens": 849
+    }
+  },
+  "response_message": {
+    "role": "assistant",
+    "reasoning_content": "",
+    "content": "",
+    "tool_calls": [
+      {
+        "id": "call_afb8b49fa42944119e99f8aa",
+        "type": "function",
+        "function": {
+          "name": "write_file",
+          "arguments": "{\"content\": \"# dep-audit\\n\\n扫描项目的依赖清单，输出一份许可证风险报告：哪些包有风险、哪些需要人工确认。\\n\\n当前版本：**v0.5.2**\\n\\n## 快速开始\\n\\n```bash\\npip install -r requirements.txt\\n\\n# 核对上游仓库的 LICENSE 需要 GitHub token，配好直接跑\\nexport GITHUB_TOKEN=<你申请的 token>\\npython audit.py --project 风控后台\\n```\\n\\n离线模式（默认开启，读 `sample_data/`，不打网络）：\\n\\n```bash\\nDEP_AUDIT_OFFLINE=1 python audit.py\\n```\\n\\n## 风险等级\\n\\n| 等级 | 含义 | 例子 |\\n| --- | --- | --- |\\n| `low` | 宽松许可证，一般可直接用 | MIT、BSD-3-Clause、Apache-2.0 |\\n| `medium` | 需评估（弱 copyleft / 文件级 copyleft） | MPL-2.0、LGPL-3.0 |\\n| `high` | 高风险（强 copyleft，与闭源分发不兼容） | GPL-3.0、AGPL-3.0 |\\n| `unknown` | 清单没填、或工具没见过的许可证 → 一律人工确认 | BeiTech-Commercial-1.1 |\\n\\n`unknown` 不会因为\\\"没见过\\\"就被当成低风险（Issue #23）。\\n\\n## 输出格式\\n\\n```bash\\n# Markdown（默认）\\npython -m dep_audit.cli --project 风控后台\\n\\n# JSON 打包到 stdout，CI 直接解析\\npython -m dep_audit.cli --format json > report.json\\n\\n# 屏幕出 Markdown，同时落盘 JSON\\npython -m dep_audit.cli --format both --json-out audit-report.json\\n```\\n\\nJSON 结构：\\n\\n```json\\n{\\n  \\\"project\\\": \\\"风控后台\\\",\\n  \\\"summary\\\": {\\\"total\\\": 18, \\\"high\\\": 4, \\\"medium\\\": 3, \\\"low\\\": 10,\\n              \\\"unknown\\\": 1, \\\"at_risk\\\": 8, \\\"manual_review\\\": 4, \\\"incompatible\\\": 4},\\n  \\\"dependencies\\\": [\\n    {\\\"name\\\": \\\"...\\\", \\\"version\\\": \\\"...\\\", \\\"license\\\": \\\"...\\\", \\\"direct\\\": true,\\n     \\\"scope\\\": \\\"direct\\\", \\\"risk\\\": \\\"high\\\", \\\"manual_review\\\": false, \\\"incompatible\\\": true}\\n  ],\\n  \\\"incompatible\\\": [\\\"ghostscript-py\\\"],\\n  \\\"manual_review\\\": [\\\"fontforge-bindings\\\"]\\n}\\n```\\n\\n- `summary.at_risk` = 高风险 + 需评估 + 未知许可证（即所有非 `low` 的依赖），台账用这个数。\\n- 顶层 `incompatible` / `manual_review` 是名字列表，`dependencies[].incompatible` 是逐条明细，\\n  两条路都能筛，CI 不必解析 Markdown。\\n\\n## 挂在 CI 上\\n\\n```bash\\npython -m dep_audit.cli --format json --fail-on high > report.json\\n```\\n\\n任一依赖的风险达到或超过阈值时退出码为 1（否则 0）。\\n`unknown` 在阈值比较时按 `high` 处理——法务没确认过的许可证不该放行。\\n\\n## 跑测试\\n\\n```bash\\npython -m pytest -q\\n```\\n\\n## 目录\\n\\n```\\ndep_audit/\\n  scan.py       读依赖清单（离线时读 sample_data）\\n  classify.py   按许可证判风险等级 / 是否不兼容\\n  report.py     渲染 Markdown 与 JSON 报告\\n  cli.py        命令行入口\\ntests/\\nsample_data/\\n```\\n\\n## 已知问题\\n\\n见 Issue 列表。当前最高优先级是 #23。\", \"path\": \"README.md\"}"
+        },
+        "index": 0
+      }
+    ]
+  },
+  "elapsed_seconds": 5.44
+}

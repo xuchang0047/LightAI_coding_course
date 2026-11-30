@@ -1,0 +1,45 @@
+{
+  "id": "0db06345-47ef-4ee7-806c-e21dd161bae2",
+  "role": "student",
+  "base_url": "https://maas.qianwenaiapi.com/compatible-mode/v1",
+  "model": "deepseek-v4.1-flash",
+  "max_tokens": 4096,
+  "reasoning_effort": "low",
+  "input_sha256": "fc74a20e101a71c024c14e65b8883bcb8cd1ccb08d48dad2c2aa4100d96bb886",
+  "started_at": 1796034159.340072,
+  "status": "ok",
+  "response_id": "chatcmpl-3e7d32c9-13a2-9a6d-a638-3cecf1a50ef3",
+  "returned_model": "deepseek-v4.1-flash",
+  "finish_reason": "tool_calls",
+  "usage": {
+    "prompt_tokens": 12212,
+    "total_tokens": 13988,
+    "completion_tokens": 1776,
+    "prompt_tokens_details": {
+      "cached_tokens": 8576,
+      "image_tokens": 0,
+      "text_tokens": 12212
+    },
+    "completion_tokens_details": {
+      "reasoning_tokens": 12,
+      "text_tokens": 1763
+    }
+  },
+  "response_message": {
+    "role": "assistant",
+    "reasoning_content": "Now format.py with markdown + wechat payloads.",
+    "content": "",
+    "tool_calls": [
+      {
+        "id": "call_32ba8b156c0f4807b8cb7154",
+        "type": "function",
+        "function": {
+          "name": "write_file",
+          "arguments": "{\"content\": \"\\\"\\\"\\\"把统计结果渲染成 Markdown 日报 / 企业微信群机器人消息。\\n\\n两个出口：\\n\\n- `render_digest`：给人看的 Markdown。\\n- `build_wechat_payload` / `render_wechat_card` / `render_wechat_markdown`：\\n  企业微信群机器人可以直接 POST 的消息体（JSON 字符串）。\\n\\nIssue #12 要求卡片里带上每个人的响应时间，所以这两个出口都同时吃\\n`latency`（触发 → 关闭）和 `ack`（触发 → 认领）两份人均耗时。\\n\\\"\\\"\\\"\\nimport json\\n\\nQUIET = \\\"（今日无告警）\\\"\\n\\n\\ndef _title(day, team=None):\\n    return f\\\"值班日报 · {day} · {team}\\\" if team else f\\\"值班日报 · {day}\\\"\\n\\n\\ndef _person_tail(name, ack, latency):\\n    \\\"\\\"\\\"单个人的耗时描述。没有闭环记录时留空，写“0 分钟”会被误读成响应神速。\\\"\\\"\\\"\\n    if ack is not None and latency is not None:\\n        return f\\\"，平均响应 {ack:.0f} 分钟，平均关闭 {latency:.0f} 分钟\\\"\\n    if latency is not None:\\n        return f\\\"，平均 {latency:.0f} 分钟\\\"\\n    if ack is not None:\\n        return f\\\"，平均响应 {ack:.0f} 分钟\\\"\\n    return \\\"\\\"\\n\\n\\ndef _person_line(name, n, ack, latency, sep=\\\"，平均\\\"):\\n    \\\"\\\"\\\"卡片里每人一行，用中性分隔符把三件事排开。\\\"\\\"\\\"\\n    if sep == \\\"，平均\\\":  # 复用 Markdown 的措辞\\n        return f\\\"{name} × {n}{_person_tail(name, ack, latency)}\\\"\\n    parts = [f\\\"{n} 次\\\"]\\n    if ack is not None:\\n        parts.append(f\\\"平均响应 {ack:.0f} 分钟\\\")\\n    if latency is not None:\\n        parts.append(f\\\"平均关闭 {latency:.0f} 分钟\\\")\\n    return f\\\"{name}：\\\" + \\\" · \\\".join(parts)\\n\\n\\n# --------------------------------------------------------------------------- #\\n# Markdown\\n# --------------------------------------------------------------------------- #\\ndef render_digest(day, total, calls, latency, busiest, severities,\\n                  team=None, ack=None):\\n    \\\"\\\"\\\"渲染 Markdown 日报。\\n\\n    `latency` / `ack` 是按人的平均耗时（分钟），可以是空 dict。\\n    \\\"\\\"\\\"\\n    lines = [\\n        f\\\"# {_title(day, team)}\\\",\\n        \\\"\\\",\\n        f\\\"- 告警总数：{total}\\\",\\n        f\\\"- 最忙时段：{busiest} 点\\\" if busiest else f\\\"- 最忙时段：{QUIET}\\\",\\n        \\\"\\\",\\n        \\\"## 呼叫次数\\\",\\n    ]\\n    if calls:\\n        ack = ack or {}\\n        for name, n in calls.most_common():\\n            lines.append(\\\"- \\\" + _person_line(name, n, ack.get(name), latency.get(name)))\\n    else:\\n        lines.append(f\\\"- {QUIET}\\\")\\n\\n    lines += [\\\"\\\", \\\"## 严重级别\\\"]\\n    if severities:\\n        for level, n in sorted(severities.items()):\\n            lines.append(f\\\"- {level} × {n}\\\")\\n    else:\\n        lines.append(f\\\"- {QUIET}\\\")\\n    return \\\"\\\\n\\\".join(lines) + \\\"\\\\n\\\"\\n\\n\\n# --------------------------------------------------------------------------- #\\n# 企业微信群机器人\\n# --------------------------------------------------------------------------- #\\ndef build_wechat_markdown(day, total, calls, latency, busiest, severities,\\n                          team=None, ack=None):\\n    \\\"\\\"\\\"群机器人 `msgtype=markdown` 的 content 文本。\\\"\\\"\\\"\\n    ack = ack or {}\\n    lines = [\\n        f'<font color=\\\"warning\\\">{_title(day, team)}</font>',\\n        f'> 告警总数：<font color=\\\"comment\\\">{total}</font>',\\n        f'> 最忙时段：<font color=\\\"comment\\\">{busiest} 点</font>' if busiest\\n        else f'> 最忙时段：<font color=\\\"comment\\\">{QUIET}</font>',\\n        \\\"**呼叫次数与响应时间**\\\",\\n    ]\\n    if calls:\\n        for name, n in calls.most_common():\\n            lines.append(\\\"> \\\" + _person_line(name, n, ack.get(name), latency.get(name), sep=\\\"·\\\"))\\n    else:\\n        lines.append(f\\\"> {QUIET}\\\")\\n\\n    lines.append(\\\"**严重级别**\\\")\\n    if severities:\\n        lines.append(\\\"> \\\" + \\\" · \\\".join(f\\\"{lvl}：{n}\\\" for lvl, n in sorted(severities.items())))\\n    else:\\n        lines.append(f\\\"> {QUIET}\\\")\\n    return \\\"\\\\n\\\".join(lines)\\n\\n\\ndef build_wechat_card(day, total, calls, latency, busiest, severities,\\n                      team=None, ack=None):\\n    \\\"\\\"\\\"群机器人 `msgtype=template_card`（文本通知型卡片）的消息体。\\\"\\\"\\\"\\n    ack = ack or {}\\n    rows = []\\n    if calls:\\n        for name, n in calls.most_common():\\n            rows.append({\\n                \\\"keyname\\\": name,\\n                \\\"value\\\": _person_line(name, n, ack.get(name), latency.get(name), sep=\\\"·\\\"),\\n            })\\n    else:\\n        rows.append({\\\"keyname\\\": \\\"呼叫次数\\\", \\\"value\\\": QUIET})\\n\\n    if severities:\\n        rows.append({\\n            \\\"keyname\\\": \\\"严重级别\\\",\\n            \\\"value\\\": \\\" · \\\".join(f\\\"{lvl}：{n}\\\" for lvl, n in sorted(severities.items())),\\n        })\\n    else:\\n        rows.append({\\\"keyname\\\": \\\"严重级别\\\", \\\"value\\\": QUIET})\\n\\n    card = {\\n        \\\"card_type\\\": \\\"text_notice\\\",\\n        \\\"source\\\": {\\\"desc\\\": \\\"oncall-digest\\\", \\\"desc_color\\\": 1},\\n        \\\"main_title\\\": {\\n            \\\"title\\\": _title(day, team),\\n            \\\"desc\\\": f\\\"告警总数 {total}\\\",\\n        },\\n        \\\"emphasis_content\\\": {\\n            \\\"title\\\": f\\\"{busiest} 点\\\" if busiest else \\\"无\\\",\\n            \\\"desc\\\": \\\"最忙时段\\\",\\n        },\\n        \\\"sub_title_text\\\": f\\\"值班期间共 {total} 条告警\\\",\\n        \\\"horizontal_content_list\\\": rows,\\n    }\\n    return {\\\"msgtype\\\": \\\"template_card\\\", \\\"template_card\\\": card}\\n\\n\\ndef build_wechat_payload(day, total, calls, latency, busiest, severities,\\n                         team=None, ack=None, msgtype=\\\"template_card\\\"):\\n    \\\"\\\"\\\"返回可直接 `POST` 给群机器人 webhook 的 dict。\\n\\n    msgtype=\\\"template_card\\\"：卡片；msgtype=\\\"markdown\\\"：Markdown 消息。\\n    \\\"\\\"\\\"\\n    if msgtype == \\\"markdown\\\":\\n        return {\\n            \\\"msgtype\\\": \\\"markdown\\\",\\n            \\\"markdown\\\": {\\n                \\\"content\\\": build_wechat_markdown(\\n                    day, total, calls, latency, busiest, severities, team=team, ack=ack\\n                )\\n            },\\n        }\\n    if msgtype == \\\"template_card\\\":\\n        return build_wechat_card(\\n            day, total, calls, latency, busiest, severities, team=team, ack=ack\\n        )\\n    raise ValueError(f\\\"不支持的 msgtype：{msgtype}（可选 template_card / markdown）\\\")\\n\\n\\ndef render_wechat_card(day, total, calls, latency, busiest, severities,\\n                       team=None, ack=None, msgtype=\\\"template_card\\\"):\\n    \\\"\\\"\\\"把群机器人消息体序列化成 JSON 字符串，方便直接取值或写文件。\\\"\\\"\\\"\\n    payload = build_wechat_payload(\\n        day, total, calls, latency, busiest, severities,\\n        team=team, ack=ack, msgtype=msgtype,\\n    )\\n    return json.dumps(payload, ensure_ascii=False, indent=2)\", \"path\": \"oncall_digest/format.py\"}"
+        },
+        "index": 0
+      }
+    ]
+  },
+  "elapsed_seconds": 8.387
+}

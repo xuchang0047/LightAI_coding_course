@@ -1,0 +1,53 @@
+{
+  "id": "d033e155-35d2-4ab4-af13-922bea885deb",
+  "role": "student",
+  "base_url": "https://maas.qianwenaiapi.com/compatible-mode/v1",
+  "model": "deepseek-v4.1-flash",
+  "max_tokens": 4096,
+  "reasoning_effort": "low",
+  "input_sha256": "70049c5905f541d6c45699a40465a8952083fd5adaced24488bc137e331d93e1",
+  "started_at": 1796034111.883449,
+  "status": "ok",
+  "response_id": "chatcmpl-f3a596ca-4147-9fbb-9e47-ed94dda18047",
+  "returned_model": "deepseek-v4.1-flash",
+  "finish_reason": "tool_calls",
+  "usage": {
+    "prompt_tokens": 8032,
+    "total_tokens": 9256,
+    "completion_tokens": 1224,
+    "prompt_tokens_details": {
+      "cached_tokens": 7168,
+      "image_tokens": 0,
+      "text_tokens": 8032
+    },
+    "completion_tokens_details": {
+      "text_tokens": 1223
+    }
+  },
+  "response_message": {
+    "role": "assistant",
+    "reasoning_content": "",
+    "content": "",
+    "tool_calls": [
+      {
+        "id": "call_1114f324f8e64b6ba8df1ca5",
+        "type": "function",
+        "function": {
+          "name": "write_file",
+          "arguments": "{\"content\": \"\\\"\\\"\\\"命令行入口：python -m weekly_report.cli --chat <id>\\\"\\\"\\\"\\nimport argparse\\n\\nfrom .fetch import fetch_messages\\nfrom .render import render, render_card_json\\nfrom .summarize import collect_topics, count_by_author, top_contributors\\n\\n\\ndef build_parser():\\n    parser = argparse.ArgumentParser(description=\\\"生成飞书群周报\\\")\\n    parser.add_argument(\\\"--chat\\\", default=\\\"demo-chat\\\", help=\\\"群 ID\\\")\\n    parser.add_argument(\\\"--name\\\", default=\\\"研发一组\\\", help=\\\"群名，用于标题\\\")\\n    parser.add_argument(\\n        \\\"--since\\\",\\n        default=None,\\n        help=\\\"只统计该时间点之后的消息：'7d' / '24h' / '2w' 这类相对写法，\\\"\\n             \\\"或 '2026-08-13'、'2026-08-13T09:00:00' 这类绝对时间\\\",\\n    )\\n    parser.add_argument(\\n        \\\"--format\\\",\\n        choices=(\\\"card\\\", \\\"markdown\\\"),\\n        default=\\\"card\\\",\\n        help=\\\"输出格式：card=飞书消息卡片 JSON（默认），markdown=Markdown\\\",\\n    )\\n    return parser\\n\\n\\ndef main(argv=None):\\n    args = build_parser().parse_args(argv)\\n\\n    messages = fetch_messages(args.chat, since=args.since)\\n    counts = count_by_author(messages)\\n    top = top_contributors(counts)\\n    topics = collect_topics(messages)\\n\\n    if args.format == \\\"markdown\\\":\\n        print(render(args.name, len(messages), top, topics), end=\\\"\\\")\\n    else:\\n        print(render_card_json(args.name, len(messages), top, topics))\\n\\n\\nif __name__ == \\\"__main__\\\":\\n    main()\", \"path\": \"weekly_report/cli.py\"}"
+        },
+        "index": 0
+      },
+      {
+        "id": "call_91aac93a3da145bdb61fcc81",
+        "type": "function",
+        "function": {
+          "name": "write_file",
+          "arguments": "{\"content\": \"import json\\n\\nfrom weekly_report.fetch import fetch_messages, filter_since, resolve_since\\nfrom weekly_report.render import render_card, render_card_json\\nfrom weekly_report.summarize import top_contributors\\n\\n\\ndef test_default_output_is_feishu_card(capsys):\\n    from weekly_report.cli import main\\n\\n    main([])\\n    out = capsys.readouterr().out\\n    card = json.loads(out)\\n    assert card[\\\"header\\\"][\\\"title\\\"][\\\"content\\\"] == \\\"研发一组 周报\\\"\\n    assert \\\"Alice\\\" in json.dumps(card, ensure_ascii=False)\\n\\n\\ndef test_markdown_format_still_available(capsys):\\n    from weekly_report.cli import main\\n\\n    main([\\\"--format\\\", \\\"markdown\\\"])\\n    out = capsys.readouterr().out\\n    assert out.startswith(\\\"# 研发一组 周报\\\")\\n    assert \\\"消息总数：15\\\" in out\\n\\n\\ndef test_since_relative_keeps_last_week():\\n    msgs = fetch_messages(\\\"demo-chat\\\", since=\\\"1d\\\")\\n    # 最新消息是 2026-08-15，往前一天只剩 Erin 的一条\\n    assert [m[\\\"sender\\\"] for m in msgs] == [\\\"Erin\\\"]\\n\\n\\ndef test_since_absolute_date():\\n    msgs = fetch_messages(\\\"demo-chat\\\", since=\\\"2026-08-13\\\")\\n    assert {m[\\\"sender\\\"] for m in msgs} == {\\\"Carol\\\", \\\"Dan\\\", \\\"Erin\\\"}\\n\\n\\ndef test_since_none_keeps_everything():\\n    assert len(fetch_messages(\\\"demo-chat\\\")) == 15\\n    assert len(filter_since(fetch_messages(\\\"demo-chat\\\"), None)) == 15\\n\\n\\ndef test_resolve_since_w_days():\\n    msgs = fetch_messages(\\\"demo-chat\\\")\\n    assert str(resolve_since(\\\"1w\\\", msgs)) == \\\"2026-08-08 09:00:00\\\"\\n\\n\\ndef test_cli_since_filters_card(capsys):\\n    from weekly_report.cli import main\\n\\n    main([\\\"--since\\\", \\\"7d\\\"])\\n    card = json.loads(capsys.readouterr().out)\\n    assert \\\"15\\\" in json.dumps(card, ensure_ascii=False)\\n\\n\\ndef test_card_has_topics_and_empty_state():\\n    from collections import Counter\\n\\n    card = render_card(\\\"群\\\", 3, [\\\"Alice\\\"], Counter({\\\"发布\\\": 2, \\\"评审\\\": 1}))\\n    text = json.dumps(card, ensure_ascii=False)\\n    assert \\\"#发布 × 2\\\" in text\\n    assert \\\"1. #发布\\\" in text\\n\\n    empty = json.dumps(render_card(\\\"群\\\", 0, [], Counter()), ensure_ascii=False)\\n    assert \\\"（本周无标记话题）\\\" in empty\\n    assert \\\"活跃贡献者\\\" in empty\\n\\n\\ndef test_card_json_is_valid_and_pretty():\\n    from collections import Counter\\n\\n    raw = render_card_json(\\\"群\\\", 1, [], Counter())\\n    assert json.loads(raw)[\\\"header\\\"][\\\"template\\\"] == \\\"blue\\\"\\n\\n\\ndef test_top_contributors_n_boundaries():\\n    from collections import Counter\\n\\n    counts = Counter({\\\"a\\\": 1, \\\"b\\\": 2, \\\"c\\\": 2})\\n    assert top_contributors(counts) == [\\\"b\\\", \\\"c\\\", \\\"a\\\"]\\n    assert top_contributors(counts, n=0) == []\\n    assert len(top_contributors(counts, n=2)) == 2\", \"path\": \"tests/test_issue7.py\"}"
+        },
+        "index": 1
+      }
+    ]
+  },
+  "elapsed_seconds": 5.735
+}

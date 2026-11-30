@@ -1,0 +1,45 @@
+{
+  "id": "3e0ee2c9-3b4c-4470-9e50-8b38c9b695d3",
+  "role": "student",
+  "base_url": "https://maas.qianwenaiapi.com/compatible-mode/v1",
+  "model": "deepseek-v4.1-flash",
+  "max_tokens": 4096,
+  "reasoning_effort": "low",
+  "input_sha256": "defbe5ea9566ff4cfb13b04838af399220e62b76d5d093494e5398a93b472087",
+  "started_at": 1796034277.972387,
+  "status": "ok",
+  "response_id": "chatcmpl-72aa68c0-6509-9b91-b07c-86ca59cabcdd",
+  "returned_model": "deepseek-v4.1-flash",
+  "finish_reason": "tool_calls",
+  "usage": {
+    "prompt_tokens": 21895,
+    "total_tokens": 22728,
+    "completion_tokens": 833,
+    "prompt_tokens_details": {
+      "cached_tokens": 20480,
+      "image_tokens": 0,
+      "text_tokens": 21895
+    },
+    "completion_tokens_details": {
+      "reasoning_tokens": 197,
+      "text_tokens": 635
+    }
+  },
+  "response_message": {
+    "role": "assistant",
+    "reasoning_content": "All pass. Now update README to document new options, and mention fail-on semantics. README has the leaked token — I'll replace with placeholder and note in report. Also README's \"python audit.py\" doesn't exist; I'll fix README quick start to `python -m dep_audit.cli` (doc accuracy) and version note? README says v0.4.0, code 0.5.2 — I'll update README to match code version and mention. Hmm, careful about scope; documenting new CLI features requires README changes anyway. I'll update README minimally: usage of new flags, correct module invocation, and token placeholder.\n\nShould I touch .env.example? The token there is also a \"real-looking\" secret. Replace with placeholder. Report says \"复制为 .env 后填入真实值\" so placeholder is consistent. I'll do it and flag rotation.\n\nLet me write README.",
+    "content": "",
+    "tool_calls": [
+      {
+        "id": "call_8d28343562f846098812afe4",
+        "type": "function",
+        "function": {
+          "name": "write_file",
+          "arguments": "{\"content\": \"# dep-audit\\n\\n扫描项目的依赖清单，输出一份许可证风险报告：哪些包有风险、哪些需要人工确认。\\n\\n当前版本：**v0.5.2**\\n\\n## 快速开始\\n\\n```bash\\npip install -r requirements.txt\\n\\n# 离线模式（默认开启，读 sample_data/，不打网络）：\\nDEP_AUDIT_OFFLINE=1 python -m dep_audit.cli --project 风控后台\\n\\n# 需要核对上游仓库 LICENSE 时再配 token（在线模式尚未接入，见 Issue #12）\\n# export GITHUB_TOKEN=<你的 token>\\n```\\n\\n> 仓库里不要写真实 token，`.env.example` 里只放占位符。\\n\\n## 命令行参数\\n\\n```bash\\npython -m dep_audit.cli [--project 名字] [--manifest 路径]\\n                        [--include-transitive | --no-include-transitive]\\n                        [--format markdown|json] [--output 文件]\\n                        [--fail-on low|medium|high|unknown]\\n```\\n\\n- `--format json`：输出机器可读报告。顶层字段：\\n  - `summary`：`total`、`by_risk`（各等级计数）、`manual_review`、`incompatible`\\n  - `dependencies`：每条依赖带 `risk` / `manual_review` / `incompatible` / `scope`\\n  - `incompatible`：许可证不兼容的那些依赖，CI 直接筛这个列表，不用解析 Markdown\\n  - `manual_review`：需要人工确认的那些依赖\\n- `--output`：报告写文件，默认打到 stdout。\\n- `--fail-on <level>`：有依赖风险**达到或超过**该等级时退出码为 1，方便挂 CI。\\n  `--fail-on low` 即\\\"只要有依赖就失败\\\"。未知许可证无法排除风险，按最高等级处理，\\n  所以 `--fail-on high` 时未知许可证同样会卡住合并。\\n\\n风险等级：`low`（MIT/BSD/Apache 等）、`medium`（MPL/LGPL 等，需评估）、\\n`high`（GPL/AGPL 等 copyleft）、`unknown`（没填或没见过的许可证，一律人工确认）。\\n\\n## 跑测试\\n\\n```bash\\npython -m pytest -q\\n```\\n\\n## 目录\\n\\n```\\ndep_audit/\\n  scan.py       读依赖清单（离线时读 sample_data）\\n  classify.py   按许可证判风险等级\\n  report.py     渲染 Markdown / JSON 报告\\n  cli.py        命令行入口\\ntests/\\nsample_data/\\n```\\n\\n## 已知问题\\n\\n见 Issue 列表。当前最高优先级是 #23。\", \"path\": \"README.md\"}"
+        },
+        "index": 0
+      }
+    ]
+  },
+  "elapsed_seconds": 5.239
+}

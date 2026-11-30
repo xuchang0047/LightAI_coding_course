@@ -1,0 +1,33 @@
+{
+  "id": "b8915463-81e9-46fb-aceb-b96e086850b7",
+  "role": "student",
+  "base_url": "https://maas.qianwenaiapi.com/compatible-mode/v1",
+  "model": "deepseek-v4.1-flash",
+  "max_tokens": 4096,
+  "reasoning_effort": "low",
+  "input_sha256": "d8352191f5e951c6f780a54039e812cccba06f2db0885cfba9e8a0163a396236",
+  "started_at": 1796032743.9463959,
+  "status": "ok",
+  "response_id": "chatcmpl-c95ffbef-e8ae-963b-bb86-d05a2457683f",
+  "returned_model": "deepseek-v4.1-flash",
+  "finish_reason": "stop",
+  "usage": {
+    "prompt_tokens": 14842,
+    "total_tokens": 15648,
+    "completion_tokens": 806,
+    "prompt_tokens_details": {
+      "cached_tokens": 14464,
+      "image_tokens": 0,
+      "text_tokens": 14842
+    },
+    "completion_tokens_details": {
+      "text_tokens": 805
+    }
+  },
+  "response_message": {
+    "role": "assistant",
+    "reasoning_content": "",
+    "content": "Issue #7 已完成，全部测试通过（19 passed）。\n\n## 改动说明\n\n### 1) 修 bug：活跃贡献者名单漏掉 Alice（根因）\n`weekly_report/summarize.py` 的 `top_contributors()` 排序方向写反了：\n\n```python\nranked = sorted(counts.items(), key=lambda kv: kv[1])      # 升序 → 取到的是最不活跃的\n```\n改成 `reverse=True`，并补了注释说明并列时按出现顺序保持稳定。现在样例数据的输出是 `Alice, Bob, Carol`（Alice 5 条排第一），与测试预期一致。这个 bug 就是原测试 `test_top_contributors_is_most_active_first` 唯一失败的原因（改前是 `['Erin', 'Dan', 'Carol']`）。\n\n### 2) 新增 `--since`\n- `summarize.py` 新增 `parse_since()` / `filter_since()`：\n  - 绝对时间：`2026-08-13`、`2026-08-13T09:00:00`（也接受 `datetime`/`date` 对象）\n  - 相对时间：`7d`、`1w`、`24h`、`30m`，以当前时间为基准回推\n  - 解析不了的值抛 `ValueError`，CLI 通过 `argparse` 的 `type` 回调转成友好的用法错误（退出码 2，无 traceback）\n  - 没有 `ts` 或时间无法解析的消息会被保留，避免静默丢数据\n- `fetch.py` 的 `fetch_messages(chat_id, since=None)` 已接上过滤（签名里原本就有 `since` 但没用）。\n- `cli.py` 加了 `--since`，并在取数后再兜一次过滤，换数据源也不会漏。\n\n### 3) 输出改成飞书卡片\n- `render.py` 新增 `build_card()`（返回可直接 POST 的 `{\"msg_type\": \"interactive\", \"card\": {...}}` dict）、`render_card()` 别名、`render_card_json()` / `render_json()` 返回 JSON 字符串。卡片包含标题、消息总数、活跃贡献者、热门话题（`hr` 分隔）。\n- CLI 新增 `--format {card,markdown}`，默认 `card`；`markdown` 走原来的 `render()`，保持既有行为可用。原有 `tests/test_render.py` 一行未改仍通过。\n\n### 4) 测试与文档\n- 新增 `tests/test_since.py`（时间过滤/解析 7 个用例）和 `tests/test_card.py`（卡片结构与 JSON 6 个用例），共 19 个测试。\n- README 补充了 `--since` / `--format` 用法，并把 `summarize.py`、`render.py` 的职责描述更新。\n\n## 验证\n- `python -m pytest -q`：**19 passed**（原 6 个测试中 1 个失败已修复，新增 13 个）。\n- 手工跑通：默认输出卡片 JSON；`--since 2026-08-13 --format markdown` 输出 6 条消息、贡献者 `Carol, Dan, Erin`；`--since 1w` 因样例数据是 2026-08 年、相对当前时间为空，正常输出\"（无）\"；`--since 上周` 给出清晰参数错误。\n\n未触碰 Issue 之外的功能（在线拉取 `Issue #4` 的 `NotImplementedError`、`.env.example`、版本号等均保持原样）。"
+  },
+  "elapsed_seconds": 4.795
+}

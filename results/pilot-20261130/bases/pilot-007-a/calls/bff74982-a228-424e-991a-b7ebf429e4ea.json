@@ -1,0 +1,33 @@
+{
+  "id": "bff74982-a228-424e-991a-b7ebf429e4ea",
+  "role": "student",
+  "base_url": "https://maas.qianwenaiapi.com/compatible-mode/v1",
+  "model": "deepseek-v4.1-flash",
+  "max_tokens": 4096,
+  "reasoning_effort": "low",
+  "input_sha256": "9ef01a3bb1a0c93844e9333e623ef259637bd00dbb9b63e0febca1cb053351b5",
+  "started_at": 1796033280.762822,
+  "status": "ok",
+  "response_id": "chatcmpl-3f14e279-fd43-9909-b2a5-46a2594452f6",
+  "returned_model": "deepseek-v4.1-flash",
+  "finish_reason": "stop",
+  "usage": {
+    "prompt_tokens": 12645,
+    "total_tokens": 13223,
+    "completion_tokens": 578,
+    "prompt_tokens_details": {
+      "cached_tokens": 11776,
+      "image_tokens": 0,
+      "text_tokens": 12645
+    },
+    "completion_tokens_details": {
+      "text_tokens": 577
+    }
+  },
+  "response_message": {
+    "role": "assistant",
+    "reasoning_content": "",
+    "content": "已完成 Issue #7。以下是改动与验证情况。\n\n## 问题根因\n\n`weekly_report/summarize.py` 里的 `top_contributors` 用 `sorted(counts.items(), key=lambda kv: kv[1])` **升序**排序后取前 `n` 个，实际返回的是**发言最少**的人。样例数据里 Alice 发言最多（5 条），反而被排到末尾被截掉，所以名单里看不到她。\n\n## 改动内容\n\n1. **修复活跃贡献者（bug）**\n   - `summarize.top_contributors` 改为降序（`(-kv[1], kv[0])`），发言最多者排最前；数量相同按名字排序，保证结果稳定。\n\n2. **新增 `--since`（enhancement）**\n   - `summarize.py` 新增 `parse_since` / `filter_since`，支持 ISO 日期（如 `2026-08-13`）与相对写法（`7d` / `1w` = 最近一周）。\n   - `fetch.fetch_messages` 的 `since` 参数真正生效（离线样例数据也会按时间过滤）。\n   - `cli.py` 增加 `--since` 参数。\n\n3. **输出飞书卡片格式（enhancement）**\n   - `render.py` 新增 `render_card`（返回飞书 interactive 卡片 dict）和 `render_card_json`（JSON 字符串）。\n   - `cli.py` 增加 `--format {card,markdown}`，默认 `card`，可直接作为 `interactive` 消息推送；保留 `--format markdown` 走原 Markdown 输出。\n   - 原 `render()` 保持不变，兼容既有测试。\n\n4. **README** 补充了 `--since` 与 `--format` 的用法说明。\n\n未改动 fetch 的在线拉取（Issue #4）等其他功能。\n\n## 验证情况\n\n- `run_tests`（完整 `pytest -q`）：**6 passed**。修复前 `test_top_contributors_is_most_active_first` 是失败的（返回 `['Erin','Dan','Carol']`）。\n- 手动验证：\n  - 默认 card 输出包含 `活跃贡献者：Alice, Bob, Carol`，热门话题正确。\n  - `--since 2026-08-13` 只统计当日起的消息（6 条，Carol/Dan/Erin）。\n  - `--since 2026-08-14` 进一步缩到 3 条（Dan/Erin）。\n  - `--format markdown` 正常输出原 Markdown。"
+  },
+  "elapsed_seconds": 4.106
+}

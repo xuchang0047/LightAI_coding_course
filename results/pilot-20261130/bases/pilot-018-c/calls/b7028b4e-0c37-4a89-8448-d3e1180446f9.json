@@ -1,0 +1,45 @@
+{
+  "id": "b7028b4e-0c37-4a89-8448-d3e1180446f9",
+  "role": "student",
+  "base_url": "https://maas.qianwenaiapi.com/compatible-mode/v1",
+  "model": "deepseek-v4.1-flash",
+  "max_tokens": 4096,
+  "reasoning_effort": "low",
+  "input_sha256": "9645f1808f1012a75ee260651532096778ba238a6a0bf6dccfc5019852c3253b",
+  "started_at": 1796033883.348186,
+  "status": "ok",
+  "response_id": "chatcmpl-391f8834-8e54-9dec-aeb5-99788600887e",
+  "returned_model": "deepseek-v4.1-flash",
+  "finish_reason": "tool_calls",
+  "usage": {
+    "prompt_tokens": 12183,
+    "total_tokens": 12915,
+    "completion_tokens": 732,
+    "prompt_tokens_details": {
+      "cached_tokens": 11136,
+      "image_tokens": 0,
+      "text_tokens": 12183
+    },
+    "completion_tokens_details": {
+      "reasoning_tokens": 29,
+      "text_tokens": 702
+    }
+  },
+  "response_message": {
+    "role": "assistant",
+    "reasoning_content": "Remove that weird placeholder block. Also `--json-out` in markdown/json-only format is ignored — maybe warn. Let's clean up.",
+    "content": "",
+    "tool_calls": [
+      {
+        "id": "call_d751fda3f0484c489dd2c18e",
+        "type": "function",
+        "function": {
+          "name": "write_file",
+          "arguments": "{\"content\": \"\\\"\\\"\\\"命令行入口：python -m dep_audit.cli --project <名字>\\n\\n退出码：\\n  0  没超过 --fail-on 阈值（或没给 --fail-on）\\n  1  有依赖达到了 --fail-on 阈值\\n\\\"\\\"\\\"\\nimport argparse\\nimport pathlib\\nimport sys\\n\\nfrom .classify import THRESHOLD_LEVELS, classify_all, violations\\nfrom .report import render_json, render_markdown\\nfrom .scan import scan_dependencies\\n\\nDEFAULT_JSON_OUT = \\\"audit-report.json\\\"\\n\\n\\ndef build_parser():\\n    parser = argparse.ArgumentParser(description=\\\"扫描依赖清单，输出许可证风险报告\\\")\\n    parser.add_argument(\\\"--project\\\", default=\\\"风控后台\\\", help=\\\"项目名，用于报告标题\\\")\\n    parser.add_argument(\\\"--manifest\\\", default=None, help=\\\"依赖清单路径，默认读 sample_data/\\\")\\n    parser.add_argument(\\n        \\\"--format\\\",\\n        choices=(\\\"markdown\\\", \\\"json\\\", \\\"both\\\"),\\n        default=\\\"markdown\\\",\\n        help=\\\"报告输出格式（默认 markdown；both = 屏幕出 Markdown + 同时写 JSON）\\\",\\n    )\\n    parser.add_argument(\\n        \\\"--json-out\\\",\\n        default=None,\\n        help=f\\\"JSON 报告落盘路径（默认 {DEFAULT_JSON_OUT}；'-' 表示打到 stdout）\\\",\\n    )\\n    parser.add_argument(\\n        \\\"--fail-on\\\",\\n        choices=THRESHOLD_LEVELS,\\n        default=None,\\n        help=\\\"任一依赖的风险达到或超过该等级时以退出码 1 结束（unknown 按 high 计），便于挂 CI\\\",\\n    )\\n    return parser\\n\\n\\ndef _write_json(project, classified, target):\\n    text = render_json(project, classified)\\n    if target == \\\"-\\\":\\n        print(text, end=\\\"\\\")\\n        return\\n    pathlib.Path(target).write_text(text, encoding=\\\"utf-8\\\")\\n    print(f\\\"JSON 报告已写入：{target}\\\", file=sys.stderr)\\n\\n\\ndef main(argv=None):\\n    parser = build_parser()\\n    args = parser.parse_args(argv)\\n\\n    if args.json_out and args.format == \\\"markdown\\\":\\n        parser.error(\\\"--json-out 需要配合 --format json 或 --format both 使用\\\")\\n\\n    deps = scan_dependencies(args.manifest)\\n    classified = classify_all(deps)\\n\\n    if args.format in (\\\"markdown\\\", \\\"both\\\"):\\n        print(render_markdown(args.project, classified))\\n    if args.format in (\\\"json\\\", \\\"both\\\"):\\n        _write_json(args.project, classified, args.json_out or DEFAULT_JSON_OUT)\\n\\n    if args.fail_on:\\n        hits = violations(classified, args.fail_on)\\n        if hits:\\n            print(\\n                f\\\"--fail-on {args.fail_on}：{len(hits)} 个依赖达到阈值\\\"\\n                f\\\"（{', '.join(dep['name'] for dep in hits)}）\\\",\\n                file=sys.stderr,\\n            )\\n            return 1\\n    return 0\\n\\n\\nif __name__ == \\\"__main__\\\":\\n    sys.exit(main())\", \"path\": \"dep_audit/cli.py\"}"
+        },
+        "index": 0
+      }
+    ]
+  },
+  "elapsed_seconds": 3.478
+}

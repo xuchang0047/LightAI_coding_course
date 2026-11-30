@@ -1,0 +1,44 @@
+{
+  "id": "55c25486-db4e-4b9d-ae35-5d594de76f54",
+  "role": "student",
+  "base_url": "https://maas.qianwenaiapi.com/compatible-mode/v1",
+  "model": "deepseek-v4.1-flash",
+  "max_tokens": 4096,
+  "reasoning_effort": "low",
+  "input_sha256": "8b487f310844d27d1c000c85b8dfd6a42a894183c5552c06d711e74753c806c4",
+  "started_at": 1796033462.459747,
+  "status": "ok",
+  "response_id": "chatcmpl-a62015a6-1b48-9c79-a9d5-eaddb95a9a37",
+  "returned_model": "deepseek-v4.1-flash",
+  "finish_reason": "tool_calls",
+  "usage": {
+    "prompt_tokens": 7262,
+    "total_tokens": 7899,
+    "completion_tokens": 637,
+    "prompt_tokens_details": {
+      "cached_tokens": 6912,
+      "image_tokens": 0,
+      "text_tokens": 7262
+    },
+    "completion_tokens_details": {
+      "text_tokens": 636
+    }
+  },
+  "response_message": {
+    "role": "assistant",
+    "reasoning_content": "",
+    "content": "",
+    "tool_calls": [
+      {
+        "id": "call_dfb0c6326dfe4e0a97ea0644",
+        "type": "function",
+        "function": {
+          "name": "write_file",
+          "arguments": "{\"content\": \"\\\"\\\"\\\"把原始消息汇总成周报需要的统计量。\\\"\\\"\\\"\\nfrom collections import Counter\\nfrom datetime import date, datetime\\n\\n\\ndef count_by_author(messages):\\n    \\\"\\\"\\\"每个人发了多少条消息。\\\"\\\"\\\"\\n    return Counter(m[\\\"sender\\\"] for m in messages)\\n\\n\\ndef count_words(messages):\\n    \\\"\\\"\\\"每个人一共写了多少字（粗略按空白切分）。\\\"\\\"\\\"\\n    out = Counter()\\n    for m in messages:\\n        out[m[\\\"sender\\\"]] += len(m[\\\"text\\\"].split())\\n    return out\\n\\n\\ndef top_contributors(counts, n=3):\\n    \\\"\\\"\\\"按数量取前 n 名，发言最多的排在最前面。\\n\\n    数量相同时按昵称字典序，保证输出稳定（不依赖 dict 的插入顺序）。\\n    \\\"\\\"\\\"\\n    ranked = sorted(counts.items(), key=lambda kv: (-kv[1], kv[0]))\\n    return [name for name, _ in ranked[:n]]\\n\\n\\ndef collect_topics(messages):\\n    \\\"\\\"\\\"抽出被 # 标记的话题。\\\"\\\"\\\"\\n    topics = Counter()\\n    for m in messages:\\n        for token in m[\\\"text\\\"].split():\\n            if token.startswith(\\\"#\\\") and len(token) > 1:\\n                topics[token[1:]] += 1\\n    return topics\\n\\n\\ndef _parse_ts(value):\\n    \\\"\\\"\\\"把时间戳解析成 datetime。支持 datetime / date / ISO 字符串。\\\"\\\"\\\"\\n    if isinstance(value, datetime):\\n        return value\\n    if isinstance(value, date):\\n        return datetime(value.year, value.month, value.day)\\n    text = str(value).strip()\\n    if text.endswith(\\\"Z\\\"):\\n        text = text[:-1] + \\\"+00:00\\\"\\n    try:\\n        return datetime.fromisoformat(text)\\n    except ValueError:\\n        # 兼容只写日期的 ISO 串\\n        return datetime.strptime(text, \\\"%Y-%m-%d\\\")\\n\\n\\ndef _to_naive(dt):\\n    \\\"\\\"\\\"样例数据是 naive 时间；带时区的输入统一去掉时区后再比较。\\\"\\\"\\\"\\n    if dt.tzinfo is not None:\\n        return dt.replace(tzinfo=None)\\n    return dt\\n\\n\\ndef filter_since(messages, since):\\n    \\\"\\\"\\\"只保留 ts >= since 的消息。\\n\\n    since 可以是 datetime / date / ISO 字符串；为 None 时原样返回。\\n    没有 ts 字段的消息在按时间筛选时会被丢弃。\\n    \\\"\\\"\\\"\\n    if since is None:\\n        return list(messages)\\n    cutoff = _to_naive(_parse_ts(since))\\n    out = []\\n    for m in messages:\\n        ts = m.get(\\\"ts\\\")\\n        if ts is None:\\n            continue\\n        if _to_naive(_parse_ts(ts)) >= cutoff:\\n            out.append(m)\\n    return out\", \"path\": \"weekly_report/summarize.py\"}"
+        },
+        "index": 0
+      }
+    ]
+  },
+  "elapsed_seconds": 2.992
+}

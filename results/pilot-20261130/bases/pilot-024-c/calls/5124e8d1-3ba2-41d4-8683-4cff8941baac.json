@@ -1,0 +1,45 @@
+{
+  "id": "5124e8d1-3ba2-41d4-8683-4cff8941baac",
+  "role": "student",
+  "base_url": "https://maas.qianwenaiapi.com/compatible-mode/v1",
+  "model": "deepseek-v4.1-flash",
+  "max_tokens": 4096,
+  "reasoning_effort": "low",
+  "input_sha256": "6ec153d59fe3dafe71237176136c9b7783b9eb08d289dd061f4eaf7d0fa9ddde",
+  "started_at": 1796034250.367198,
+  "status": "ok",
+  "response_id": "chatcmpl-05c1eb45-8fbd-9daa-b630-e4f61eec397d",
+  "returned_model": "deepseek-v4.1-flash",
+  "finish_reason": "tool_calls",
+  "usage": {
+    "prompt_tokens": 13263,
+    "total_tokens": 14052,
+    "completion_tokens": 789,
+    "prompt_tokens_details": {
+      "cached_tokens": 11648,
+      "image_tokens": 0,
+      "text_tokens": 13263
+    },
+    "completion_tokens_details": {
+      "reasoning_tokens": 68,
+      "text_tokens": 720
+    }
+  },
+  "response_message": {
+    "role": "assistant",
+    "reasoning_content": "Careful: existing test test_render_puts_high_risk_first_and_marks_scope checks \"- 高风险：1\" and \"- 需人工确认：1\" — present. Good. \"certifi 2024.8.30 — MPL-2.0（间接依赖）\" present.\n\nNow CLI.",
+    "content": "",
+    "tool_calls": [
+      {
+        "id": "call_c088ce8744e24b568107a7e6",
+        "type": "function",
+        "function": {
+          "name": "write_file",
+          "arguments": "{\"content\": \"\\\"\\\"\\\"命令行入口：python -m dep_audit.cli --project <名字>\\n\\n退出码：\\n  0  正常（或未开启 --fail-on）\\n  1  有依赖的风险等级达到/超过 --fail-on 指定的等级\\n  2  参数错误（argparse 默认行为）\\n\\\"\\\"\\\"\\nimport argparse\\nimport pathlib\\nimport sys\\n\\nfrom .classify import UNKNOWN, classify_all\\nfrom .report import render_json, render_markdown\\nfrom .scan import scan_dependencies\\n\\n# --fail-on 的比较基准，数字越大越严重。\\n# 未知许可证没法排除风险，按最高等级处理：--fail-on high 时未知许可证同样会卡住合并。\\nFAIL_RANK = {\\\"low\\\": 0, \\\"medium\\\": 1, \\\"high\\\": 2, UNKNOWN: 3}\\n\\n\\ndef build_parser():\\n    parser = argparse.ArgumentParser(description=\\\"扫描依赖清单，输出许可证风险报告\\\")\\n    parser.add_argument(\\\"--project\\\", default=\\\"风控后台\\\", help=\\\"项目名，用于报告标题\\\")\\n    parser.add_argument(\\\"--manifest\\\", default=None, help=\\\"依赖清单路径，默认读 sample_data/\\\")\\n    parser.add_argument(\\n        \\\"--include-transitive\\\",\\n        action=argparse.BooleanOptionalAction,\\n        default=None,\\n        help=\\\"是否连间接依赖一起审（默认：是）\\\",\\n    )\\n    parser.add_argument(\\n        \\\"--format\\\",\\n        choices=(\\\"markdown\\\", \\\"json\\\"),\\n        default=\\\"markdown\\\",\\n        help=\\\"报告格式，默认 markdown\\\",\\n    )\\n    parser.add_argument(\\n        \\\"--output\\\",\\n        default=None,\\n        help=\\\"报告写到文件，默认打印到 stdout；- 表示 stdout\\\",\\n    )\\n    parser.add_argument(\\n        \\\"--fail-on\\\",\\n        choices=(\\\"low\\\", \\\"medium\\\", \\\"high\\\", UNKNOWN),\\n        default=None,\\n        help=\\\"有依赖风险达到或超过该等级时以退出码 1 结束（用于 CI 卡合并）\\\",\\n    )\\n    return parser\\n\\n\\ndef exit_code_for(classified, fail_on):\\n    \\\"\\\"\\\"按 --fail-on 计算退出码。未知许可证按最高等级处理。\\\"\\\"\\\"\\n    if not fail_on:\\n        return 0\\n    threshold = FAIL_RANK[fail_on]\\n    return 1 if any(FAIL_RANK.get(dep[\\\"risk\\\"], len(FAIL_RANK)) >= threshold for dep in classified) else 0\\n\\n\\ndef main(argv=None):\\n    args = build_parser().parse_args(argv)\\n\\n    classified = classify_all(scan_dependencies(args.manifest, args.include_transitive))\\n    if args.format == \\\"json\\\":\\n        report = render_json(args.project, classified)\\n    else:\\n        report = render_markdown(args.project, classified)\\n\\n    if args.output and args.output != \\\"-\\\":\\n        path = pathlib.Path(args.output)\\n        if path.parent and not path.parent.exists():\\n            path.parent.mkdir(parents=True, exist_ok=True)\\n        path.write_text(report, encoding=\\\"utf-8\\\")\\n    else:\\n        sys.stdout.write(report)\\n\\n    return exit_code_for(classified, args.fail_on)\\n\\n\\nif __name__ == \\\"__main__\\\":\\n    raise SystemExit(main())\", \"path\": \"dep_audit/cli.py\"}"
+        },
+        "index": 0
+      }
+    ]
+  },
+  "elapsed_seconds": 4.603
+}

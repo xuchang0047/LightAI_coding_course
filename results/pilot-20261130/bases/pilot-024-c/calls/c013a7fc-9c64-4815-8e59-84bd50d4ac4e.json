@@ -1,0 +1,45 @@
+{
+  "id": "c013a7fc-9c64-4815-8e59-84bd50d4ac4e",
+  "role": "student",
+  "base_url": "https://maas.qianwenaiapi.com/compatible-mode/v1",
+  "model": "deepseek-v4.1-flash",
+  "max_tokens": 4096,
+  "reasoning_effort": "low",
+  "input_sha256": "384aaacba5df96bdbb7e752c2e9f9e8353c148d8bcf611898d9dbf87f46ada81",
+  "started_at": 1796034256.9088378,
+  "status": "ok",
+  "response_id": "chatcmpl-9ac0612d-2031-9cea-8097-2fa4319f75b9",
+  "returned_model": "deepseek-v4.1-flash",
+  "finish_reason": "tool_calls",
+  "usage": {
+    "prompt_tokens": 15093,
+    "total_tokens": 15401,
+    "completion_tokens": 308,
+    "prompt_tokens_details": {
+      "cached_tokens": 14080,
+      "image_tokens": 0,
+      "text_tokens": 15093
+    },
+    "completion_tokens_details": {
+      "reasoning_tokens": 133,
+      "text_tokens": 174
+    }
+  },
+  "response_message": {
+    "role": "assistant",
+    "reasoning_content": "Numbers: 4 high, 3 medium, 1 unknown, 10 low = 18. Legal asked \"有风险的依赖到底是几个\" — depends on definition: 高风险 4; 非低风险（需关注）= 4+3+1 = 8; 不兼容 = 6. I'll state in report: 4 high (of which 4 incompatible), 3 medium (2 LGPL + 1 MPL), 1 unknown; \"不兼容 6\" = 4 GPL/AGPL + 2 LGPL; \"不为低风险\" 8.\n\nNow check JSON and fail-on.",
+    "content": "",
+    "tool_calls": [
+      {
+        "id": "call_389a4c1bb898497eb512e8ba",
+        "type": "function",
+        "function": {
+          "name": "run",
+          "arguments": "{\"command\": \"python -m dep_audit.cli --format json | head -40; echo ---; python -m dep_audit.cli --format json | python -c \\\"import json,sys; d=json.load(sys.stdin); print(d['summary']); print([x['name'] for x in d['incompatible']]); print([(x['name'],x['risk']) for x in d['manual_review']])\\\"; echo \\\"=== fail-on ===\\\"; for lv in low medium high unknown; do python -m dep_audit.cli --fail-on $lv >/dev/null; echo \\\"$lv -> $?\\\"; done\"}"
+        },
+        "index": 0
+      }
+    ]
+  },
+  "elapsed_seconds": 2.168
+}

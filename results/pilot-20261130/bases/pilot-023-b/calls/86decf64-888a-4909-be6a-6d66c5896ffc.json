@@ -1,0 +1,45 @@
+{
+  "id": "86decf64-888a-4909-be6a-6d66c5896ffc",
+  "role": "student",
+  "base_url": "https://maas.qianwenaiapi.com/compatible-mode/v1",
+  "model": "deepseek-v4.1-flash",
+  "max_tokens": 4096,
+  "reasoning_effort": "low",
+  "input_sha256": "44e212d886779f83b5d0ba414f525ccc0f7a8f70187d6980ebd859acaf5c3743",
+  "started_at": 1796034167.8333719,
+  "status": "ok",
+  "response_id": "chatcmpl-e93c5e0c-2ced-9369-bc01-dccc3b217c5c",
+  "returned_model": "deepseek-v4.1-flash",
+  "finish_reason": "tool_calls",
+  "usage": {
+    "prompt_tokens": 14123,
+    "total_tokens": 14898,
+    "completion_tokens": 775,
+    "prompt_tokens_details": {
+      "cached_tokens": 12160,
+      "image_tokens": 0,
+      "text_tokens": 14123
+    },
+    "completion_tokens_details": {
+      "reasoning_tokens": 90,
+      "text_tokens": 684
+    }
+  },
+  "response_message": {
+    "role": "assistant",
+    "reasoning_content": "The `_person_line` with sep hack is ugly. Simplify: make `_person_line` take a `card=False` flag. Let me rewrite that part cleanly.\n\nAlso `latency.get(name)` assumes latency dict — callers pass dict. In render_digest, latency could be dict; ok. But guard latency None? tests pass dict. I'll add `latency = latency or {}`.\n\nLet me clean up.",
+    "content": "",
+    "tool_calls": [
+      {
+        "id": "call_0d30bc8aea3d45afa9b2bb35",
+        "type": "function",
+        "function": {
+          "name": "run",
+          "arguments": "{\"command\": \"cd . && python3 - <<'EOF'\\nimport re,pathlib\\np=pathlib.Path(\\\"oncall_digest/format.py\\\")\\ns=p.read_text(encoding=\\\"utf-8\\\")\\nold='''def _person_line(name, n, ack, latency, sep=\\\"，平均\\\"):\\n    \\\"\\\"\\\"卡片里每人一行，用中性分隔符把三件事排开。\\\"\\\"\\\"\\n    if sep == \\\"，平均\\\":  # 复用 Markdown 的措辞\\n        return f\\\"{name} × {n}{_person_tail(name, ack, latency)}\\\"\\n    parts = [f\\\"{n} 次\\\"]\\n    if ack is not None:\\n        parts.append(f\\\"平均响应 {ack:.0f} 分钟\\\")\\n    if latency is not None:\\n        parts.append(f\\\"平均关闭 {latency:.0f} 分钟\\\")\\n    return f\\\"{name}：\\\" + \\\" · \\\".join(parts)\\n'''\\nnew='''def _person_line(name, n, ack, latency, card=False):\\n    \\\"\\\"\\\"单个值班同学的\\\"呼叫 + 响应时间\\\"描述。\\n\\n    card=True 时用卡片里的写法（`zhangwei：3 次 · 平均响应 6 分钟`），\\n    否则用 Markdown 日报的写法（`zhangwei × 3，平均响应 6 分钟`）。\\n    \\\"\\\"\\\"\\n    if not card:\\n        return f\\\"{name} × {n}{_person_tail(name, ack, latency)}\\\"\\n    parts = [f\\\"{n} 次\\\"]\\n    if ack is not None:\\n        parts.append(f\\\"平均响应 {ack:.0f} 分钟\\\")\\n    if latency is not None:\\n        parts.append(f\\\"平均关闭 {latency:.0f} 分钟\\\")\\n    return f\\\"{name}：\\\" + \\\" · \\\".join(parts)\\n'''\\nassert old in s\\ns=s.replace(old,new)\\ns=s.replace('sep=\\\"·\\\"','card=True')\\ns=s.replace('''    if calls:\\n        ack = ack or {}\\n        for name, n in calls.most_common():\\n            lines.append(\\\"- \\\" + _person_line(name, n, ack.get(name), latency.get(name)))''','''    ack = ack or {}\\n    latency = latency or {}\\n    if calls:\\n        for name, n in calls.most_common():\\n            lines.append(\\\"- \\\" + _person_line(name, n, ack.get(name), latency.get(name)))''')\\ns=s.replace('''    ack = ack or {}\\n    lines = [\\n        f'<font color=\\\"warning\\\">''','''    ack = ack or {}\\n    latency = latency or {}\\n    lines = [\\n        f'<font color=\\\"warning\\\">''')\\ns=s.replace('''    ack = ack or {}\\n    rows = []''','''    ack = ack or {}\\n    latency = latency or {}\\n    rows = []''')\\np.write_text(s,encoding=\\\"utf-8\\\")\\nEOF\\nsed -n 1,80p oncall_digest/format.py\"}"
+        },
+        "index": 0
+      }
+    ]
+  },
+  "elapsed_seconds": 3.877
+}

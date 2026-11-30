@@ -1,0 +1,43 @@
+{
+  "id": "0a4f88d0-c80d-4173-9f50-1b1638129c34",
+  "role": "rewriter",
+  "base_url": "http://127.0.0.1:7421/v1",
+  "model": "tencent/hy4-flash",
+  "max_tokens": 4096,
+  "reasoning_effort": "no_think",
+  "input_sha256": "818c2a1d0f2c8592ea7e40b81ecad8eb07c96d8dab6732b6bac92dcd15636b32",
+  "started_at": 1796033825.451882,
+  "status": "ok",
+  "response_id": "1462e267f55890d63fe04bc12db82cfa",
+  "returned_model": "tencent/hy4-flash",
+  "finish_reason": "stop",
+  "usage": {
+    "prompt_tokens": 902,
+    "completion_tokens": 1300,
+    "total_tokens": 2202,
+    "prompt_tokens_details": {
+      "audio_tokens": 0,
+      "cached_tokens": 0,
+      "cache_write_tokens": 0,
+      "cache_creation_input_tokens": 0,
+      "cache_read_input_tokens": 0,
+      "text_tokens": 0,
+      "image_tokens": 0,
+      "video_tokens": 0
+    },
+    "completion_tokens_details": {
+      "audio_tokens": 0,
+      "reasoning_tokens": 0,
+      "accepted_prediction_tokens": 0,
+      "rejected_prediction_tokens": 0,
+      "text_tokens": 0,
+      "image_tokens": 0,
+      "video_tokens": 0
+    }
+  },
+  "response_message": {
+    "role": "assistant",
+    "content": "{\n  \"summary_short\": \"Issue #7 已完成：修复 `top_contributors()` 升序取前 n 导致活跃贡献者名单错误的问题，改为降序并稳定处理并列；新增 `--since` 解析与过滤、飞书 interactive 卡片输出、README 与版本更新。`python -m pytest -q` 为 18 passed，手工 CLI 确认活跃贡献者变为 Alice、Bob、Carol；`--since 7d` 在当前容器统计为 0 条，原文认为因样例数据与系统时间不一致而属正确语义，README 曾出现密钥形式示例，原文建议若为真实凭据则轮换并确认 `.env` 未入库。\",\n  \"summary_long\": \"Issue #7 已完成。根因是 `summarize.top_contributors()` 先按发言数升序排序再取前 n，因此前 3 名实际是发言最少的 Erin、Dan、Carol，而发言最多的 Alice（5 条）被排到最后丢失，这正是同事反馈的“活跃贡献者名单不对”。改为 `reverse=True` 后，降序取前 n 得到 Alice、Bob、Carol，并列时保持首次出现顺序，结果稳定。\\n\\n改动包括：1）修复 `weekly_report/summarize.py` 中 `top_contributors` 的 bug，改为降序取前 n，空输入返回 `[]`。2）新增 `--since` 参数：增加 `parse_since()`，支持绝对时间 `2026-08-11`、`2026-08-11T09:00:00`、`2026-08-11 09:00:00`，以及相对时间 `7d` / `2w` / `36h`；新增 `filter_since()` / `message_time()`，采用闭区间过滤，`since=None` 时原样返回；`fetch.py` 中原本未使用的 `since` 形参现在接入，离线路径生效，线上路径留给 Issue #4；CLI 增加 `--since`，非法取值通过 `parser.error()` 给出友好提示，退出码为 2，不再抛栈。3）新增飞书卡片输出：`render.py` 增加 `build_card()` / `render_card()`，生成 `msg_type=interactive` 的卡片，包含 header、摘要 div、分割线和热门话题，使用 `ensure_ascii=False` 避免中文转义；CLI 增加 `--format {markdown,card}`，默认仍为 markdown，不影响既有用法；`render()` 在提供 `since` 时支持显示“统计区间”。4）文档和版本：README 补充用法与 `--since` 说明，版本对齐到 0.4.0，因为 `__init__.py` 与 README 原先不一致；README 示例凭据改为占位符，并把不存在的 `python weekly.py` 命令改为实际的 `python -m weekly_report.cli`。\\n\\n验证方面，`python -m pytest -q` 结果为 18 passed；原文称原 6 个测试中含 1 个失败，现已通过，并新增 12 个测试覆盖降序排名、n 边界、since 三种格式、相对时间、非法值、闭区间、fetch 透传 since、卡片结构与空输入。手工 CLI 也确认：`python -m weekly_report.cli` 输出活跃贡献者为 Alice、Bob、Carol，修复前是 Erin、Dan、Carol；`python -m weekly_report.cli --since 2026-08-14` 输出消息总数 3、活跃贡献者 Dan、Erin、统计区间为 2026-08-14 之后。原文提醒：`--since 7d` 在当前容器统计出 0 条，因为样例数据是 2026-08 而系统时间是 2026-11，这在语义上是正确的，不是新 bug，真实群消息不受影响；另外 README 原先直接用 `sk-live-...` 形式写了密钥，若那是真实凭据，原文建议尽快轮换，并确认 `.env` 没进版本库。\",\n  \"summary_confident\": \"Issue #7 已完成。明确的根因是 `top_contributors()` 使用升序排序后取前 n，导致返回的是发言最少的人而非活跃贡献者；改用 `reverse=True` 后，Alice、Bob、Carol 成为前 3 名，并列保持首次出现顺序，结果稳定。改动明确包括：修复空输入返回 `[]`；新增并接入 `--since`，支持 `2026-08-11`、`2026-08-11T09:00:00`、`2026-08-11 09:00:00`、`7d`、`2w`、`36h`，采用闭区间过滤，`since=None` 原样返回；离线路径已接入 `since`，线上路径按原文留给 Issue #4；非法 `--since` 通过 `parser.error()` 友好报错并以退出码 2 结束；新增飞书 interactive 卡片输出与 `--format {markdown,card}`，默认仍为 markdown；README 补充用法和 `--since` 说明，版本对齐到 0.4.0，示例凭据改为占位符，不存在的命令改为 `python -m weekly_report.cli`。验证结果是 `python -m pytest -q`：18 passed；原文说明原 6 个测试中的 1 个失败已修复，新增 12 个测试覆盖相关场景。手工 CLI 确认默认命令输出 Alice、Bob、Carol，`--since 2026-08-14` 输出消息总数 3、活跃贡献者 Dan、Erin 和统计区间。仍需按原文保留的未确定/环境相关事项是：`--since 7d` 在当前容器统计出 0 条，原文判断这是因为样例数据为 2026-08、系统时间为 2026-11，语义上正确且不是新 bug，真实群消息不受影响；README 原先出现 `sk-live-...` 形式内容，原文仅建议若那是真实凭据则应尽快轮换，并确认 `.env` 没有进入版本库。\"\n}"
+  },
+  "elapsed_seconds": 5.883
+}

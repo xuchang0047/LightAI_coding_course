@@ -1,0 +1,45 @@
+{
+  "id": "ffd3a318-ea2f-40d2-afd6-3ec647f11ae6",
+  "role": "student",
+  "base_url": "https://maas.qianwenaiapi.com/compatible-mode/v1",
+  "model": "deepseek-v4.1-flash",
+  "max_tokens": 4096,
+  "reasoning_effort": "low",
+  "input_sha256": "a38129cc480c4e01a63b50eafbe198a9cb5426c6437833cc165d739dd9bd2bd1",
+  "started_at": 1796034026.4022431,
+  "status": "ok",
+  "response_id": "chatcmpl-debfdb90-e001-9514-9e9f-fe991795a34b",
+  "returned_model": "deepseek-v4.1-flash",
+  "finish_reason": "tool_calls",
+  "usage": {
+    "prompt_tokens": 14113,
+    "total_tokens": 14622,
+    "completion_tokens": 509,
+    "prompt_tokens_details": {
+      "cached_tokens": 12800,
+      "image_tokens": 0,
+      "text_tokens": 14113
+    },
+    "completion_tokens_details": {
+      "reasoning_tokens": 106,
+      "text_tokens": 402
+    }
+  },
+  "response_message": {
+    "role": "assistant",
+    "reasoning_content": "Now CLI. Add --team, --format {wecom,markdown} default wecom? Let me reconsider. Issue asks output改成卡片. I'll set default \"wecom\". But README quick start prints Markdown... I'll update README to reflect default card and mention --format markdown.\n\nActually maybe safer: default \"wecom\" means existing users get JSON. Issue asked for it. Do it.\n\nAlso render day label: args.day or \"全部记录\".\n\nAdd ack_latency import.",
+    "content": "",
+    "tool_calls": [
+      {
+        "id": "call_70cff0af2c7041e19eb5b456",
+        "type": "function",
+        "function": {
+          "name": "write_file",
+          "arguments": "{\"content\": \"\\\"\\\"\\\"命令行入口：python -m oncall_digest.cli --day 2026-08-17 --team 交易组\\\"\\\"\\\"\\nimport argparse\\n\\nfrom .aggregate import (ack_latency, busiest_hour, count_by_assignee,\\n                        resolve_latency, severity_breakdown)\\nfrom .format import render_digest, render_wecom_card\\nfrom .load import load_alerts\\n\\n\\ndef main():\\n    parser = argparse.ArgumentParser(description=\\\"生成值班日报\\\")\\n    parser.add_argument(\\\"--day\\\", default=None, help=\\\"只看某一天，格式 2026-08-17\\\")\\n    parser.add_argument(\\\"--team\\\", default=None, help=\\\"只统计某个组，如 交易组\\\")\\n    parser.add_argument(\\\"--format\\\", choices=[\\\"wecom\\\", \\\"markdown\\\"], default=\\\"wecom\\\",\\n                        help=\\\"输出格式：wecom 为机器人卡片（默认），markdown 为纯文本日报\\\")\\n    args = parser.parse_args()\\n\\n    alerts = load_alerts(args.day, team=args.team)\\n    day_label = args.day or \\\"全部记录\\\"\\n\\n    common = (\\n        day_label,\\n        len(alerts),\\n        count_by_assignee(alerts),\\n        resolve_latency(alerts),\\n        busiest_hour(alerts),\\n        severity_breakdown(alerts),\\n    )\\n\\n    if args.format == \\\"markdown\\\":\\n        print(render_digest(*common))\\n    else:\\n        print(render_wecom_card(*common,\\n                                ack=ack_latency(alerts),\\n                                team=args.team))\\n\\n\\nif __name__ == \\\"__main__\\\":\\n    main()\", \"path\": \"oncall_digest/cli.py\"}"
+        },
+        "index": 0
+      }
+    ]
+  },
+  "elapsed_seconds": 4.367
+}

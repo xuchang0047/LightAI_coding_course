@@ -1,0 +1,44 @@
+{
+  "id": "fa63c7c7-d1f5-41f6-ae24-0de343ac58d0",
+  "role": "student",
+  "base_url": "https://maas.qianwenaiapi.com/compatible-mode/v1",
+  "model": "deepseek-v4.1-flash",
+  "max_tokens": 4096,
+  "reasoning_effort": "low",
+  "input_sha256": "70921a313537c699ac0988d969d282e73396e08bf62a0bf088bf50bcf4b2f152",
+  "started_at": 1796034265.484173,
+  "status": "ok",
+  "response_id": "chatcmpl-34373249-de56-962f-800c-7d414b11006d",
+  "returned_model": "deepseek-v4.1-flash",
+  "finish_reason": "tool_calls",
+  "usage": {
+    "prompt_tokens": 17434,
+    "total_tokens": 18414,
+    "completion_tokens": 980,
+    "prompt_tokens_details": {
+      "cached_tokens": 16000,
+      "image_tokens": 0,
+      "text_tokens": 17434
+    },
+    "completion_tokens_details": {
+      "text_tokens": 979
+    }
+  },
+  "response_message": {
+    "role": "assistant",
+    "reasoning_content": "",
+    "content": "",
+    "tool_calls": [
+      {
+        "id": "call_500bf959ff3c42d09bb1ffbb",
+        "type": "function",
+        "function": {
+          "name": "write_file",
+          "arguments": "{\"content\": \"import json\\n\\nimport pytest\\n\\nfrom dep_audit.cli import main\\n\\n\\ndef write_manifest(tmp_path, deps):\\n    import json as _json\\n\\n    path = tmp_path / \\\"deps.json\\\"\\n    path.write_text(_json.dumps(deps), encoding=\\\"utf-8\\\")\\n    return str(path)\\n\\n\\nCLEAN = [\\n    {\\\"name\\\": \\\"requests\\\", \\\"version\\\": \\\"2.32.3\\\", \\\"license\\\": \\\"Apache-2.0\\\", \\\"direct\\\": True},\\n    {\\\"name\\\": \\\"urllib3\\\", \\\"version\\\": \\\"2.2.3\\\", \\\"license\\\": \\\"MIT\\\", \\\"direct\\\": False},\\n]\\nDIRTY = [\\n    {\\\"name\\\": \\\"mysql-connector-python\\\", \\\"version\\\": \\\"9.1.0\\\", \\\"license\\\": \\\"GPL-3.0\\\", \\\"direct\\\": True},\\n]\\nUNKNOWN = [\\n    {\\\"name\\\": \\\"fontforge-bindings\\\", \\\"version\\\": \\\"0.3.1\\\", \\\"license\\\": \\\"BeiTech-Commercial-1.1\\\", \\\"direct\\\": True},\\n]\\n\\n\\ndef test_default_run_prints_markdown_and_exits_zero(tmp_path, capsys):\\n    manifest = write_manifest(tmp_path, CLEAN)\\n    assert main([\\\"--manifest\\\", manifest]) == 0\\n    assert \\\"# \\\" in capsys.readouterr().out\\n\\n\\ndef test_fail_on_clean_manifest_exits_zero(tmp_path, capsys):\\n    manifest = write_manifest(tmp_path, CLEAN)\\n    assert main([\\\"--manifest\\\", manifest, \\\"--fail-on\\\", \\\"low\\\"]) == 0\\n    capsys.readouterr()\\n\\n\\n@pytest.mark.parametrize(\\\"level\\\", [\\\"low\\\", \\\"medium\\\", \\\"high\\\"])\\ndef test_fail_on_triggers_when_high_risk_present(tmp_path, capsys, level):\\n    manifest = write_manifest(tmp_path, DIRTY)\\n    assert main([\\\"--manifest\\\", manifest, \\\"--fail-on\\\", level]) == 1\\n    capsys.readouterr()\\n\\n\\ndef test_fail_on_high_does_not_trigger_for_medium_only(tmp_path, capsys):\\n    manifest = write_manifest(\\n        tmp_path, [{\\\"name\\\": \\\"certifi\\\", \\\"version\\\": \\\"1\\\", \\\"license\\\": \\\"MPL-2.0\\\", \\\"direct\\\": False}]\\n    )\\n    assert main([\\\"--manifest\\\", manifest, \\\"--fail-on\\\", \\\"high\\\"]) == 0\\n    capsys.readouterr()\\n\\n\\ndef test_fail_on_high_triggers_for_unknown_license(tmp_path, capsys):\\n    # 未知许可证没法排除风险，按最高等级处理，CI 上也应该卡住。\\n    manifest = write_manifest(tmp_path, UNKNOWN)\\n    assert main([\\\"--manifest\\\", manifest, \\\"--fail-on\\\", \\\"high\\\"]) == 1\\n    capsys.readouterr()\\n    assert main([\\\"--manifest\\\", manifest, \\\"--fail-on\\\", \\\"unknown\\\"]) == 1\\n    capsys.readouterr()\\n\\n\\ndef test_json_format_is_machine_readable(tmp_path, capsys):\\n    manifest = write_manifest(tmp_path, DIRTY + UNKNOWN)\\n    assert main([\\\"--manifest\\\", manifest, \\\"--format\\\", \\\"json\\\"]) == 0\\n    payload = json.loads(capsys.readouterr().out)\\n    assert payload[\\\"summary\\\"][\\\"total\\\"] == 2\\n    assert payload[\\\"summary\\\"][\\\"by_risk\\\"][\\\"unknown\\\"] == 1\\n    assert {dep[\\\"name\\\"] for dep in payload[\\\"incompatible\\\"]} == {\\\"mysql-connector-python\\\"}\\n\\n\\ndef test_output_writes_file(tmp_path, capsys):\\n    manifest = write_manifest(tmp_path, CLEAN)\\n    out = tmp_path / \\\"report.json\\\"\\n    assert main([\\\"--manifest\\\", manifest, \\\"--format\\\", \\\"json\\\", \\\"--output\\\", str(out)]) == 0\\n    assert capsys.readouterr().out == \\\"\\\"\\n    assert json.loads(out.read_text(encoding=\\\"utf-8\\\"))[\\\"summary\\\"][\\\"total\\\"] == 2\\n\\n\\ndef test_no_include_transitive_keeps_only_direct(tmp_path, capsys):\\n    manifest = write_manifest(tmp_path, CLEAN)\\n    assert main([\\\"--manifest\\\", manifest, \\\"--format\\\", \\\"json\\\", \\\"--no-include-transitive\\\"]) == 0\\n    payload = json.loads(capsys.readouterr().out)\\n    assert [dep[\\\"name\\\"] for dep in payload[\\\"dependencies\\\"]] == [\\\"requests\\\"]\", \"path\": \"tests/test_cli.py\"}"
+        },
+        "index": 0
+      }
+    ]
+  },
+  "elapsed_seconds": 4.201
+}

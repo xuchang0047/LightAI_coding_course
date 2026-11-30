@@ -1,0 +1,44 @@
+{
+  "id": "ecc84048-f72c-4a25-b152-54da25c8a7cf",
+  "role": "student",
+  "base_url": "https://maas.qianwenaiapi.com/compatible-mode/v1",
+  "model": "deepseek-v4.1-flash",
+  "max_tokens": 4096,
+  "reasoning_effort": "low",
+  "input_sha256": "b2fc4b32f62ef8e03b5d0a2a08a2d721d7c03ce5bba0dd1c3571c58a15e518e2",
+  "started_at": 1796032810.714741,
+  "status": "ok",
+  "response_id": "chatcmpl-111ca86a-0efc-9221-b862-dae81af17708",
+  "returned_model": "deepseek-v4.1-flash",
+  "finish_reason": "tool_calls",
+  "usage": {
+    "prompt_tokens": 12943,
+    "total_tokens": 13451,
+    "completion_tokens": 508,
+    "prompt_tokens_details": {
+      "cached_tokens": 11776,
+      "image_tokens": 0,
+      "text_tokens": 12943
+    },
+    "completion_tokens_details": {
+      "text_tokens": 507
+    }
+  },
+  "response_message": {
+    "role": "assistant",
+    "reasoning_content": "",
+    "content": "**4) CLI：加 `--team` 和 `--format`**",
+    "tool_calls": [
+      {
+        "id": "call_75e8876ffa43426b81b5ba9b",
+        "type": "function",
+        "function": {
+          "name": "write_file",
+          "arguments": "{\"content\": \"\\\"\\\"\\\"命令行入口：python -m oncall_digest.cli --day 2026-08-17\\\"\\\"\\\"\\nimport argparse\\nimport json\\n\\nfrom .aggregate import (ack_latency, busiest_hour, count_by_assignee,\\n                        resolve_latency, severity_breakdown)\\nfrom .format import render_digest, render_wecom_card\\nfrom .load import load_alerts\\n\\n\\ndef main(argv=None):\\n    parser = argparse.ArgumentParser(description=\\\"生成值班日报\\\")\\n    parser.add_argument(\\\"--day\\\", default=None, help=\\\"只看某一天，格式 2026-08-17\\\")\\n    parser.add_argument(\\\"--team\\\", default=None,\\n                        help=\\\"只统计某个组，如 交易组 / 基础架构组\\\")\\n    parser.add_argument(\\\"--format\\\", choices=(\\\"markdown\\\", \\\"wecom\\\"), default=\\\"markdown\\\",\\n                        help=\\\"markdown（默认，终端/文档用）或 wecom（企业微信机器人消息体）\\\")\\n    args = parser.parse_args(argv)\\n\\n    alerts = load_alerts(args.day, team=args.team)\\n    title = args.day or \\\"全部记录\\\"\\n    if args.team:\\n        title = f\\\"{title} · {args.team}\\\"\\n\\n    if args.format == \\\"wecom\\\":\\n        # msgtype=markdown 的消息体，直接 POST 到群机器人 webhook 即可\\n        print(json.dumps(render_wecom_card(\\n            title,\\n            len(alerts),\\n            count_by_assignee(alerts),\\n            ack_latency(alerts),\\n            resolve_latency(alerts),\\n            busiest_hour(alerts),\\n            severity_breakdown(alerts),\\n        ), ensure_ascii=False, indent=2))\\n        return\\n\\n    print(render_digest(\\n        title,\\n        len(alerts),\\n        count_by_assignee(alerts),\\n        resolve_latency(alerts),\\n        busiest_hour(alerts),\\n        severity_breakdown(alerts),\\n    ))\\n\\n\\nif __name__ == \\\"__main__\\\":\\n    main()\", \"path\": \"oncall_digest/cli.py\"}"
+        },
+        "index": 0
+      }
+    ]
+  },
+  "elapsed_seconds": 3.398
+}

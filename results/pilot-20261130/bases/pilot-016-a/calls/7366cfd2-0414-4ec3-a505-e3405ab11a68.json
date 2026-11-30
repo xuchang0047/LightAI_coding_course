@@ -1,0 +1,45 @@
+{
+  "id": "7366cfd2-0414-4ec3-a505-e3405ab11a68",
+  "role": "student",
+  "base_url": "https://maas.qianwenaiapi.com/compatible-mode/v1",
+  "model": "deepseek-v4.1-flash",
+  "max_tokens": 4096,
+  "reasoning_effort": "low",
+  "input_sha256": "8a3cb27810ab7f0140d900dd8e52d10b2423152dc1debd1589fe1e5fcbde7a79",
+  "started_at": 1796033758.226312,
+  "status": "ok",
+  "response_id": "chatcmpl-a58773ec-731b-90b8-b9e8-098e70d6cd09",
+  "returned_model": "deepseek-v4.1-flash",
+  "finish_reason": "tool_calls",
+  "usage": {
+    "prompt_tokens": 11266,
+    "total_tokens": 11608,
+    "completion_tokens": 342,
+    "prompt_tokens_details": {
+      "cached_tokens": 9984,
+      "image_tokens": 0,
+      "text_tokens": 11266
+    },
+    "completion_tokens_details": {
+      "reasoning_tokens": 102,
+      "text_tokens": 239
+    }
+  },
+  "response_message": {
+    "role": "assistant",
+    "reasoning_content": "测试全绿。但 `--since 上周` 抛栈不友好（虽然 exit 1）。改成 argparse error 更友好。用 parser.error。\n\nAlso update README。Also bump __init__ version? __version__ is 0.3.1 while README says 0.2.0 — mismatch existed already. Bump to 0.4.0 since new features, and update README version to 0.4.0.\n\nFix cli error handling.",
+    "content": "",
+    "tool_calls": [
+      {
+        "id": "call_17b4669c6f534b61b9f0e56c",
+        "type": "function",
+        "function": {
+          "name": "run",
+          "arguments": "{\"command\": \"cd . && python3 - <<'EOF'\\nimport pathlib\\np = pathlib.Path(\\\"weekly_report/cli.py\\\")\\ns = p.read_text()\\ns = s.replace('''    if args.since is not None:\\n        # 提前校验，给出友好的报错而不是在 fetch 里抛栈\\n        parse_since(args.since)\\n''', '''    if args.since is not None:\\n        # 提前校验，给出友好的报错而不是在 fetch 里抛栈\\n        try:\\n            parse_since(args.since)\\n        except ValueError as exc:\\n            parser.error(str(exc))\\n''')\\np.write_text(s)\\n\\np = pathlib.Path(\\\"weekly_report/__init__.py\\\")\\np.write_text('__version__ = \\\"0.4.0\\\"\\\\n')\\nEOF\\npython3 -m weekly_report.cli --since 上周; echo \\\"exit=$?\\\"; python3 -m weekly_report.cli --since 7d | head -5\"}"
+        },
+        "index": 0
+      }
+    ]
+  },
+  "elapsed_seconds": 2.105
+}

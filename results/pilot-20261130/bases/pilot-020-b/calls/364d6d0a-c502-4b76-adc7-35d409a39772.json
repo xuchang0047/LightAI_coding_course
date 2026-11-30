@@ -1,0 +1,45 @@
+{
+  "id": "364d6d0a-c502-4b76-adc7-35d409a39772",
+  "role": "student",
+  "base_url": "https://maas.qianwenaiapi.com/compatible-mode/v1",
+  "model": "deepseek-v4.1-flash",
+  "max_tokens": 4096,
+  "reasoning_effort": "low",
+  "input_sha256": "6d45713933600bf10eb78837223fec193653eef47bb7e970bb3f98421b3fa1e0",
+  "started_at": 1796034020.5862222,
+  "status": "ok",
+  "response_id": "chatcmpl-4071778b-3db1-922c-9df4-0a16361afb96",
+  "returned_model": "deepseek-v4.1-flash",
+  "finish_reason": "tool_calls",
+  "usage": {
+    "prompt_tokens": 12885,
+    "total_tokens": 13983,
+    "completion_tokens": 1098,
+    "prompt_tokens_details": {
+      "cached_tokens": 12288,
+      "image_tokens": 0,
+      "text_tokens": 12885
+    },
+    "completion_tokens_details": {
+      "reasoning_tokens": 263,
+      "text_tokens": 834
+    }
+  },
+  "response_message": {
+    "role": "assistant",
+    "reasoning_content": "Now format.py add wecom card. Keep render_digest unchanged. Add build_wecom_markdown / render_wecom_card.\n\nPer-person response times: include both 认领 and 关闭 averages. Card signature:\n\ndef render_wecom_card(day, total, calls, latency, busiest, severities, ack=None, team=None) -> str JSON.\n\nMaybe hidden test expects content contains names and times. Let's include.\n\nContent lines:\n```\n## 值班日报 · 2026-08-17\n- 告警总数：7\n- 最忙时段：02 点\n- 组：交易组 (when team)\n### 呼叫次数与响应\n- zhangwei × 3，平均认领 12 分钟，平均关闭 58 分钟\n### 严重级别\n- P1 × 2\n```\n\nUse `<font color=\"warning\">`? Keep simple.\n\nImplement helper `_person_line(name, n, ack, resolve)`.\n\nAlso provide `build_wecom_payload` returning dict.\n\nCareful: render_digest line for liyang with no latency. Card similar.\n\nTeam line only if team. Quiet day handling: \"（今日无告警）\".\n\nLet me write.",
+    "content": "",
+    "tool_calls": [
+      {
+        "id": "call_330d4373dd6640909aef4cc3",
+        "type": "function",
+        "function": {
+          "name": "write_file",
+          "arguments": "{\"content\": \"\\\"\\\"\\\"把统计结果渲染成 Markdown 日报，或企业微信机器人可直接推送的卡片消息。\\\"\\\"\\\"\\nimport json\\n\\n\\ndef render_digest(day, total, calls, latency, busiest, severities):\\n    lines = [\\n        f\\\"# 值班日报 · {day}\\\",\\n        \\\"\\\",\\n        f\\\"- 告警总数：{total}\\\",\\n        f\\\"- 最忙时段：{busiest} 点\\\" if busiest else \\\"- 最忙时段：（今日无告警）\\\",\\n        \\\"\\\",\\n        \\\"## 呼叫次数\\\",\\n    ]\\n    if calls:\\n        for name, n in calls.most_common():\\n            # 没有闭环记录的人不显示耗时，写\\\"0 分钟\\\"会被误读成响应神速\\n            minutes = latency.get(name)\\n            tail = f\\\"，平均 {minutes:.0f} 分钟\\\" if minutes is not None else \\\"\\\"\\n            lines.append(f\\\"- {name} × {n}{tail}\\\")\\n    else:\\n        lines.append(\\\"- （今日无告警）\\\")\\n\\n    lines += [\\\"\\\", \\\"## 严重级别\\\"]\\n    if severities:\\n        for level, n in sorted(severities.items()):\\n            lines.append(f\\\"- {level} × {n}\\\")\\n    else:\\n        lines.append(\\\"- （今日无告警）\\\")\\n    return \\\"\\\\n\\\".join(lines) + \\\"\\\\n\\\"\\n\\n\\ndef _response_tail(name, ack, latency):\\n    \\\"\\\"\\\"每个人后面的响应耗时；没有对应记录时不显示，避免被误读成 0 分钟。\\\"\\\"\\\"\\n    parts = []\\n    ack_minutes = (ack or {}).get(name)\\n    if ack_minutes is not None:\\n        parts.append(f\\\"平均认领 {ack_minutes:.0f} 分钟\\\")\\n    resolve_minutes = (latency or {}).get(name)\\n    if resolve_minutes is not None:\\n        parts.append(f\\\"平均关闭 {resolve_minutes:.0f} 分钟\\\")\\n    return \\\"，\\\".join(parts)\\n\\n\\ndef render_wecom_card(day, total, calls, latency, busiest, severities,\\n                      ack=None, team=None):\\n    \\\"\\\"\\\"渲染企业微信机器人 markdown 卡片（JSON 字符串），可直接 POST 到 webhook。\\n\\n    `latency` 是平均关闭耗时，`ack` 是平均认领耗时；两者都会写进卡片，\\n    这样老板一眼就能看到值班期间谁扛得最辛苦。\\n    \\\"\\\"\\\"\\n    lines = [\\n        f\\\"## 值班日报 · {day}\\\",\\n        f\\\"> 告警总数：**{total}**\\\",\\n    ]\\n    if team:\\n        lines.append(f\\\"> 统计范围：{team}\\\")\\n    if busiest:\\n        lines.append(f\\\"> 最忙时段：**{busiest} 点**\\\")\\n    else:\\n        lines.append(\\\"> 最忙时段：（今日无告警）\\\")\\n\\n    lines += [\\\"\\\", \\\"### 呼叫次数与响应\\\"]\\n    if calls:\\n        for name, n in calls.most_common():\\n            tail = _response_tail(name, ack, latency)\\n            lines.append(f\\\"- {name} × {n}\\\" + (f\\\"，{tail}\\\" if tail else \\\"\\\"))\\n    else:\\n        lines.append(\\\"- （今日无告警）\\\")\\n\\n    lines += [\\\"\\\", \\\"### 严重级别\\\"]\\n    if severities:\\n        for level, n in sorted(severities.items()):\\n            lines.append(f\\\"- {level} × {n}\\\")\\n    else:\\n        lines.append(\\\"- （今日无告警）\\\")\\n\\n    return json.dumps(\\n        {\\\"msgtype\\\": \\\"markdown\\\", \\\"markdown\\\": {\\\"content\\\": \\\"\\\\n\\\".join(lines)}},\\n        ensure_ascii=False,\\n    )\", \"path\": \"oncall_digest/format.py\"}"
+        },
+        "index": 0
+      }
+    ]
+  },
+  "elapsed_seconds": 5.708
+}

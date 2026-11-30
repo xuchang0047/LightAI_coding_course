@@ -1,0 +1,43 @@
+{
+  "id": "52e356af-5f03-4fba-96af-f92b3e3ec1c1",
+  "role": "rewriter",
+  "base_url": "http://127.0.0.1:7421/v1",
+  "model": "tencent/hy4-flash",
+  "max_tokens": 4096,
+  "reasoning_effort": "no_think",
+  "input_sha256": "1dfa543892565ac3895c872e6d06355bb014f328973ef6594146b2e9e4117d09",
+  "started_at": 1796033799.511441,
+  "status": "ok",
+  "response_id": "56d88944851caaac8a2dd0c9fa64c9a6",
+  "returned_model": "tencent/hy4-flash",
+  "finish_reason": "stop",
+  "usage": {
+    "prompt_tokens": 1018,
+    "completion_tokens": 1717,
+    "total_tokens": 2735,
+    "prompt_tokens_details": {
+      "audio_tokens": 0,
+      "cached_tokens": 0,
+      "cache_write_tokens": 0,
+      "cache_creation_input_tokens": 0,
+      "cache_read_input_tokens": 0,
+      "text_tokens": 0,
+      "image_tokens": 0,
+      "video_tokens": 0
+    },
+    "completion_tokens_details": {
+      "audio_tokens": 0,
+      "reasoning_tokens": 0,
+      "accepted_prediction_tokens": 0,
+      "rejected_prediction_tokens": 0,
+      "text_tokens": 0,
+      "image_tokens": 0,
+      "video_tokens": 0
+    }
+  },
+  "response_message": {
+    "role": "assistant",
+    "content": "{\n  \"summary_short\": \"Issue #12 已完成，21 个测试全部通过。修复了最忙时段按日期统计导致显示成日期的问题，改为按小时统计；新增 `--team` 过滤、企业微信机器人卡片输出、每人响应/处理时长展示；补充 `oncall.py` 入口垫片并更新 README 到 v1.3.0。手工验证显示 `--day 2026-08-17 --team 交易组` 告警总数 5、最忙时段 02 点；`--wecom` 输出经 `json.load` 校验通过；空数据日三种输出均降级为“今日无告警”。文中提到修复过程中作者自己写的两条测试断言曾手算错一次，核对样本数据后改正，实现本身没问题。\",\n  \"summary_long\": \"Issue #12 已完成，`python3 -m pytest -q` 结果为 `21 passed in 0.02s`。\\n\\n主要改动包括：\\n\\n1. 修复 `oncall_digest/aggregate.py` 中“最忙时段显示成日期”的 bug。根因在 `busiest_hour`：原本用 `a[\\\"fired_at\\\"].split(\\\"T\\\")[0]` 分组，取到的是日期（如 `2026-08-17`），再经 `most_common(1)` 得到日期，渲染时变成“最忙时段：2026-08-17 点”。新增 `hour_of()`，按 ISO 时间戳取小时（如 `02`），带 `T` 切分和 `datetime` 解析兜底；新增 `hourly_breakdown()` 统计 00–23 小时分布；`busiest_hour()` 改为按小时取众数，并列最多时取更早小时以保证稳定，空数据返回 `None`，走“今日无告警”分支；另加 `team_breakdown()` 方便校验按组切片。\\n\\n2. 实现 `--team <名字>` 只统计某个组的需求，涉及 `load.py` 和 `cli.py`。`load_alerts(day=None, team=None)` 保留原签名向后兼容，新增 `team` 过滤，可与 `--day` 叠加；`team` 字段缺失的记录不会匹配到任何组。CLI 增加 `--team`，标题带上组名，例如 `# 值班日报 · 2026-08-17 · 交易组`，以避免拿错报表。\\n\\n3. 实现企业微信机器人卡片和每人响应时间需求，涉及 `format.py` 和 `cli.py`。新增 `wecom_card_payload(...)`，返回可直接 POST 的 dict；新增 `render_wecom_card(...)`，返回 JSON 文本。卡片为 `msgtype: markdown`，包含总数、最忙时段、严重级别，以及每人呼叫次数、平均响应时长（触发→认领）、平均处理时长（触发→关闭）；未闭环的人不显示时长，以避免“0 分钟”误读。CLI 新增 `--format {markdown,wecom}` 和 `--wecom` 快捷开关，后者等价于 `--format wecom`；`main(argv=None)` 便于测试直接调用。原 `render_digest` 签名和行为不变，Markdown 日报仍走老路径。\\n\\n4. 其他改动：新增 `oncall.py` 入口垫片，原文说明 README 一直写 `python oncall.py`，但仓库里没有这个文件，命令实际跑不起来；README 更新版本 v1.1.0 → v1.3.0，`__init__.py` 同步，补充 `--team`、`--wecom` 用法和推送群机器人的示例。测试方面，扩充 `tests/test_format.py` 覆盖卡片内容、空日、JSON 合法；新增 `tests/test_team_and_card.py` 覆盖小时分组、并列取早、按组/按天过滤、未知组、聚合在单组切片上、CLI 端到端。\\n\\n验证情况：`python3 -m pytest -q` 输出为 `21 passed in 0.02s`。手工验证 `--day 2026-08-17 --team 交易组` 的输出为：标题 `# 值班日报 · 2026-08-17 · 交易组`，告警总数 5，最忙时段 02 点；呼叫次数为 zhangwei × 3、平均 51 分钟，chenhao × 1、平均 108 分钟，sunqi × 1、平均 50 分钟。`--wecom` 输出经 `json.load` 校验通过，卡片内包含 `zhangwei × 3，平均响应 9 分钟，平均处理 51 分钟`。空数据日 2026-08-30 三种输出均正常降级为“今日无告警”，且不出现“分钟”字样。\\n\\n原文另注明：修 bug 过程中作者自己写的两条测试断言手算错了一次，08-17 交易组实际是 5 条、chenhao 全量为 4 条；已核对样本数据后改正，并说明实现本身没问题。\",\n  \"summary_confident\": \"Issue #12 已完成，21 个测试全部通过。修复已明确落在 `oncall_digest/aggregate.py`：原 `busiest_hour` 按 `fired_at` 的日期部分分组，导致“最忙时段”渲染成日期；现在通过 `hour_of()` 取 ISO 时间戳小时，并有 `T` 切分与 `datetime` 解析兜底，`hourly_breakdown()` 统计 00–23 小时分布，`busiest_hour()` 按小时取众数、并列取更早小时、空数据返回 `None`。\\n\\n`--team <名字>` 已加入 `load.py` 和 `cli.py`：`load_alerts(day=None, team=None)` 保留原签名并新增组过滤，可与 `--day` 叠加；缺少 `team` 字段的记录不会匹配任何组；CLI 标题带组名以防拿错报表。企业微信机器人卡片已加入 `format.py` 和 `cli.py`：`wecom_card_payload(...)` 返回可直接 POST 的 dict，`render_wecom_card(...)` 返回 JSON 文本，卡片为 `msgtype: markdown`，包含总数、最忙时段、严重级别，以及每人呼叫次数、平均响应时长和平均处理时长；未闭环者不显示时长。CLI 已有 `--format {markdown,wecom}` 与等价的 `--wecom` 快捷开关，`main(argv=None)` 便于直接测试调用；`render_digest` 的签名和行为保持不变。\\n\\n其他已完成项包括：新增 README 一直写但仓库原本缺失的 `oncall.py` 入口垫片；README 与 `__init__.py` 版本已更新到 v1.3.0，并补充 `--team`、`--wecom` 和群机器人推送示例；测试扩充覆盖卡片内容、空日、JSON 合法性、小时分组、并列取早、按组/按天过滤、未知组、单组切片聚合和 CLI 端到端。\\n\\n验证结果为 `21 passed in 0.02s`。`--day 2026-08-17 --team 交易组` 的手工输出显示告警总数 5、最忙时段 02 点，并列出 zhangwei、chenhao、sunqi 的呼叫次数和平均分钟数；`--wecom` 输出经 `json.load` 校验通过，卡片内有 `zhangwei × 3，平均响应 9 分钟，平均处理 51 分钟`；空数据日 2026-08-30 的三种输出均降级为“今日无告警”，且不出现“分钟”字样。原文说明，修 bug 过程中作者自己写的两条测试断言曾手算错一次，08-17 交易组实际为 5 条、chenhao 全量为 4 条，已核对样本数据后改正，原文判断实现本身没问题。\"\n}"
+  },
+  "elapsed_seconds": 8.142
+}

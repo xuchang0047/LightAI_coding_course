@@ -32,7 +32,7 @@ python3 ai-coding-course/platform/web/serve.py --dev-login --dev-student stu-dev
 
 ## 当前实验进度
 
-原课程已有 A/B/C 三次实际提交和原评分结果。新的[实验程序及操作说明](experiments/README.md)支持独立模拟学员、九种记录版本、五种方法及三项消融、人工复核网页、分组统计和结果导出。千问正式预实验已采集 24 条独立记录，生成 216 个版本；DeepSeek 全部评分已保存，HY4 继续评分。人工标签和正式实验结论尚未取得。当前状态见[实验进度](docs/实验进度.md)，待复核快照见 [results/pilot-20261130-collected](results/pilot-20261130-collected)。
+原课程已有 A/B/C 三次实际提交和原评分结果。新的[实验程序及操作说明](experiments/README.md)支持独立模拟学员、九种记录版本、五种方法及三项消融、人工复核网页、分组统计和结果导出。千问正式预实验已采集 24 条独立记录，生成 216 个版本；HY4、DeepSeek 各 1728 份评分均已保存，本轮实验模型调用已结束。人工标签和正式实验结论尚未取得。当前状态见[实验进度](docs/实验进度.md)，完整待复核快照见 [results/pilot-20261130](results/pilot-20261130)，复核操作见[人工复核说明](docs/人工复核说明.md)。
 
 模拟学员将使用千问 AI 平台创建的单个 API Key：
 

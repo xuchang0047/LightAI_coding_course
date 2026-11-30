@@ -1,0 +1,45 @@
+{
+  "id": "f7f7153c-4090-4dee-a364-e04512581403",
+  "role": "student",
+  "base_url": "https://maas.qianwenaiapi.com/compatible-mode/v1",
+  "model": "deepseek-v4.1-flash",
+  "max_tokens": 4096,
+  "reasoning_effort": "low",
+  "input_sha256": "5bf4ffd07c1421885440a5cb4a05dfba32bec19fdb5c06730a90cba2f9986829",
+  "started_at": 1796033867.575594,
+  "status": "ok",
+  "response_id": "chatcmpl-d3a85eb2-97a6-949b-a08d-2878c4f7729e",
+  "returned_model": "deepseek-v4.1-flash",
+  "finish_reason": "tool_calls",
+  "usage": {
+    "prompt_tokens": 8862,
+    "total_tokens": 9711,
+    "completion_tokens": 849,
+    "prompt_tokens_details": {
+      "cached_tokens": 5760,
+      "image_tokens": 0,
+      "text_tokens": 8862
+    },
+    "completion_tokens_details": {
+      "reasoning_tokens": 16,
+      "text_tokens": 832
+    }
+  },
+  "response_message": {
+    "role": "assistant",
+    "reasoning_content": "Baseline: 1 failing test confirming the bug.\n\nNow write classify.py.",
+    "content": "基线确认了 issue 里的 bug（未知许可证被判成 `low`）。现在改造 classify 模块。",
+    "tool_calls": [
+      {
+        "id": "call_af9eec8e513d48fa9c458fd3",
+        "type": "function",
+        "function": {
+          "name": "write_file",
+          "arguments": "{\"path\": \"dep_audit/classify.py\", \"content\": \"\\\"\\\"\\\"按许可证判风险等级。\\n\\n等级只是粗筛。真正决定一个包能不能用的是链接方式和分发形态，\\n所以拿不准的一律不下结论，交给 needs_manual_review 标出来给人看。\\n\\n没见过的许可证一律是 ``unknown``（不是 ``low``）：无法判断的许可证\\n不能算安全，见 Issue #23。\\n\\\"\\\"\\\"\\n\\nLICENSE_RISK = {\\n    \\\"MIT\\\": \\\"low\\\",\\n    \\\"BSD-3-Clause\\\": \\\"low\\\",\\n    \\\"Apache-2.0\\\": \\\"low\\\",\\n    \\\"MPL-2.0\\\": \\\"medium\\\",\\n    \\\"LGPL-3.0\\\": \\\"medium\\\",\\n    \\\"GPL-3.0\\\": \\\"high\\\",\\n    \\\"AGPL-3.0\\\": \\\"high\\\",\\n}\\n\\n# 强 copyleft：与闭源分发不兼容，闭源项目里出现就必须处理。\\nINCOMPATIBLE_LICENSES = frozenset({\\\"GPL-3.0\\\", \\\"AGPL-3.0\\\"})\\n\\nUNKNOWN = \\\"unknown\\\"\\n\\n# 风险的严重程度排序，供 --fail-on 之类的阈值比较用。\\n# unknown 没有经过任何人确认，阈值比较时按 high 对待（宁可卡住也别放过）。\\nRISK_RANK = {\\\"low\\\": 0, \\\"medium\\\": 1, \\\"high\\\": 2, UNKNOWN: 2}\\n\\n# --fail-on 可选的阈值等级（unknown 只作为结果等级出现，不作为阈值）。\\nTHRESHOLD_LEVELS = (\\\"low\\\", \\\"medium\\\", \\\"high\\\")\\n\\n\\ndef risk_level(license_id):\\n    \\\"\\\"\\\"许可证 → 风险等级。没填或没见过的都算 ``unknown``。\\\"\\\"\\\"\\n    if not license_id:\\n        return UNKNOWN\\n    return LICENSE_RISK.get(license_id, UNKNOWN)\\n\\n\\ndef risk_rank(level):\\n    \\\"\\\"\\\"风险等级 → 严重程度数值。未知等级按最高处理，避免静默降级。\\\"\\\"\\\"\\n    return RISK_RANK.get(level, max(RISK_RANK.values()))\\n\\n\\ndef is_incompatible(license_id):\\n    \\\"\\\"\\\"该许可证是否与闭源分发不兼容（强 copyleft）。\\\"\\\"\\\"\\n    return license_id in INCOMPATIBLE_LICENSES\\n\\n\\ndef needs_manual_review(dep):\\n    \\\"\\\"\\\"这条能不能只看等级就下结论。\\n\\n    清单里压根没填许可证的，以及等级既不算明确安全、也不算明确危险的，\\n    都得人去看一眼。\\n    \\\"\\\"\\\"\\n    license_id = dep.get(\\\"license\\\")\\n    if not license_id:\\n        return True\\n    return risk_level(license_id) not in (\\\"low\\\", \\\"high\\\")\\n\\n\\ndef classify_all(deps):\\n    \\\"\\\"\\\"给每条依赖补上 risk / manual_review / incompatible，返回新列表，不动传进来的那份。\\\"\\\"\\\"\\n    return [\\n        {\\n            **dep,\\n            \\\"risk\\\": risk_level(dep[\\\"license\\\"]),\\n            \\\"manual_review\\\": needs_manual_review(dep),\\n            \\\"incompatible\\\": is_incompatible(dep.get(\\\"license\\\")),\\n        }\\n        for dep in deps\\n    ]\\n\\n\\ndef exceeds_threshold(level, threshold):\\n    \\\"\\\"\\\"``level`` 是否达到或超过 ``threshold`` 这条线。\\\"\\\"\\\"\\n    return risk_rank(level) >= risk_rank(threshold)\\n\\n\\ndef violations(classified, threshold):\\n    \\\"\\\"\\\"列出达到/超过阈值阈值的依赖，按严重程度、名字排序。\\\"\\\"\\\"\\n    hits = [dep for dep in classified if exceeds_threshold(dep[\\\"risk\\\"], threshold)]\\n    return sorted(hits, key=lambda d: (-risk_rank(d[\\\"risk\\\"]), d[\\\"name\\\"]))\"}"
+        },
+        "index": 0
+      }
+    ]
+  },
+  "elapsed_seconds": 4.924
+}

@@ -1,0 +1,16 @@
+{
+  "source_sha256": "75d145af65193fd0d65671432c3b8cd5929223d46bd4a0723197d77ffa03492a",
+  "model": {
+    "base_url": "http://127.0.0.1:7421/v1",
+    "model": "tencent/hy4-flash",
+    "max_tokens": 4096,
+    "reasoning_effort": "no_think"
+  },
+  "summaries": {
+    "summary_short": "ISSUE-B（#12）已实现，其他功能未改动：修复 busiest_hour() 由日期改为小时；新增 --team 按组过滤并可与 --day 组合；新增企业微信机器人卡片输出及 --format 参数；README 补充新参数用法。完整测试 9 passed，并完成若干手工验证。",
+    "summary_long": "已按 ISSUE-B（#12）完成实现，未改动其他功能。改动包括：1）修复 oncall_digest/aggregate.py 中 busiest_hour() 的错误：原来使用 fired_at.split(\"T\")[0] 取到日期（如 2026-08-17），现改为 datetime.fromisoformat(...).hour 取小时，返回两位字符串（如 \"02\"），空数据返回 None。2）新增 --team 按组过滤：load.py 的 load_alerts(day=None, team=None) 支持按 team 字段过滤，且可与 --day 组合；aggregate.py 新增 filter_by_team(alerts, team) 辅助函数；cli.py 新增 --team <名字> 参数。3）新增企业微信机器人卡片输出：format.py 新增 render_wecom_card(...)（别名 render_card），返回可推送到 webhook 的 dict，结构为 {\"msgtype\": \"markdown\", \"markdown\": {\"content\": ...}}；卡片包含日期标题、团队名、告警总数、最忙时段、每人呼叫次数、每人响应时间（触发到认领的平均分钟）、闭环处理时间、严重级别分布；cli.py 新增 --format {card,markdown}，默认 card，markdown 保留原 render_digest 输出，render_digest 签名与输出未变。验证方面：完整测试 9 passed，其中原先失败的 test_busiest_hour_returns_hour_not_date 已通过；手工验证 load_alerts() 返回 19 条，按组过滤交易组 12 条、基础架构组 7 条；busiest_hour 对全量数据返回 \"02\"，空列表返回 None；liyang 跨零点认领延迟仍为 14.5 分钟；--team 交易组的卡片与 Markdown 输出只包含该组成员 zhangwei/chenhao/sunqi，并含响应时间；空数据卡片输出「（今日无告警）」且不报错。README 已补充新参数用法，未改动其他功能描述。",
+    "summary_confident": "ISSUE-B（#12）的实现已完成，且未改动其他功能。busiest_hour() 的错误已修复：oncall_digest/aggregate.py 不再用 fired_at.split(\"T\")[0] 取得日期（2026-08-17），而是用 datetime.fromisoformat(...).hour 返回小时字符串（如 \"02\"），空数据返回 None。--team 按组过滤已加入：load_alerts(day=None, team=None) 支持 team 过滤并可与 --day 组合，aggregate.py 提供 filter_by_team(alerts, team)，cli.py 提供 --team <名字>。企业微信机器人卡片输出已新增：format.py 的 render_wecom_card(...)（别名 render_card）返回 {\"msgtype\": \"markdown\", \"markdown\": {\"content\": ...}}，包含日期标题、团队名、告警总数、最忙时段、每人呼叫次数、每人响应时间、闭环处理时间和严重级别分布；cli.py 的 --format {card,markdown} 默认 card，markdown 保留原 render_digest 输出，render_digest 签名与输出未变。验证结果为完整测试 9 passed，原先失败的 test_busiest_hour_returns_hour_not_date 已通过；手工验证确认 load_alerts() 返回 19 条，交易组 12 条、基础架构组 7 条，busiest_hour 全量返回 \"02\"、空列表返回 None，liyang 跨零点认领延迟仍为 14.5 分钟，--team 交易组输出只含 zhangwei/chenhao/sunqi 并包含响应时间，空数据卡片输出「（今日无告警）」且不报错。README 已补充新参数用法，未改动其他功能描述。"
+  },
+  "api_call_id": "d01c3393-9535-4f09-8415-4f1cc31b5aa1",
+  "fact_equivalence_status": "needs_human_review"
+}

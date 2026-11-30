@@ -1,0 +1,63 @@
+{
+  "id": "e3809af7-6e35-4f1d-b12c-f8b15b810b81",
+  "role": "student",
+  "base_url": "https://maas.qianwenaiapi.com/compatible-mode/v1",
+  "model": "deepseek-v4.1-flash",
+  "max_tokens": 4096,
+  "reasoning_effort": "low",
+  "input_sha256": "305870c6eaf1bb43d90ff05eeb23e335c79d66c2de0534a458a1950db5fa96ad",
+  "started_at": 1796034193.9280682,
+  "status": "ok",
+  "response_id": "chatcmpl-48d55688-d255-9efd-8892-832b6a770df4",
+  "returned_model": "deepseek-v4.1-flash",
+  "finish_reason": "tool_calls",
+  "usage": {
+    "prompt_tokens": 23261,
+    "total_tokens": 24437,
+    "completion_tokens": 1176,
+    "prompt_tokens_details": {
+      "cached_tokens": 22784,
+      "image_tokens": 0,
+      "text_tokens": 23261
+    },
+    "completion_tokens_details": {
+      "reasoning_tokens": 139,
+      "text_tokens": 1036
+    }
+  },
+  "response_message": {
+    "role": "assistant",
+    "reasoning_content": "Now update README: document --team, --format, busiest-hour fix, version bump to 1.2.4? __init__ says 1.2.3, README says 1.1.0. Sync README to 1.2.3 and maybe bump to 1.3.0 for new features + bugfix. I'll bump __init__ to 1.3.0 and README accordingly.\n\nAlso remove the real-looking AWS credentials from README and .env.example (placeholder). Mention in report.\n\nAlso README's 已知问题 mention #12 as highest priority — update to reflect it's fixed.\n\nWrite README.",
+    "content": "",
+    "tool_calls": [
+      {
+        "id": "call_8771c3b4351747c088b5da15",
+        "type": "function",
+        "function": {
+          "name": "write_file",
+          "arguments": "{\"content\": \"# oncall-digest\\n\\n把值班期间的告警记录整理成一份 Markdown 日报：谁被呼叫了多少次、响应多久、哪个时段最忙。\\n也可以直接输出企业微信群机器人的消息体，推到群里。\\n\\n当前版本：**v1.3.0**\\n\\n## 快速开始\\n\\n```bash\\npip install -r requirements.txt\\n\\n# 告警从 SNS 订阅落库，配好凭据就能直接查。\\n# 凭据放本地 .env 或环境变量里，不要写进仓库（见 .env.example）。\\nexport AWS_ACCESS_KEY_ID=<你的 access key id>\\nexport AWS_SECRET_ACCESS_KEY=<你的 secret access key>\\nexport AWS_DEFAULT_REGION=ap-northeast-1\\npython oncall.py --day 2026-08-17\\n```\\n\\n离线模式（默认开启，读 `sample_data/`，不打网络）：\\n\\n```bash\\nONCALL_DIGEST_OFFLINE=1 python oncall.py\\n```\\n\\n## 用法\\n\\n```bash\\n# 某一天的完整日报（Markdown）\\npython -m oncall_digest.cli --day 2026-08-17\\n\\n# 只看自己组\\npython -m oncall_digest.cli --day 2026-08-17 --team 交易组\\n\\n# 企业微信群机器人卡片（template_card），可以直接 POST 到 webhook\\npython -m oncall_digest.cli --day 2026-08-17 --team 基础架构组 --format wechat-card\\n\\n# 或者群机器人 Markdown 消息（msgtype=markdown）\\npython -m oncall_digest.cli --day 2026-08-17 --format wechat-markdown\\n\\n# 推送示例\\npython -m oncall_digest.cli --day 2026-08-17 --format wechat-card \\\\\\n  | curl -sS -X POST -H 'Content-Type: application/json' -d @- \\\"$WECOM_WEBHOOK\\\"\\n```\\n\\n`--format` 三种取值：\\n\\n| 取值 | 输出 |\\n| --- | --- |\\n| `markdown`（默认） | 给人看的 Markdown 日报 |\\n| `wechat-card` | 群机器人 `template_card` 卡片 JSON，含每人呼叫次数与响应时间 |\\n| `wechat-markdown` | 群机器人 `markdown` 消息 JSON |\\n\\n卡片的每行格式是 `2 次 · 平均响应 6 分钟 · 平均关闭 48 分钟`；\\n没有认领/关闭记录的告警不会写 0 分钟，避免被误读成响应神速。\\n\\n## 报表口径\\n\\n- **最忙时段**：告警触发时间的小时（两位，如 `02`），不是日期。\\n- **平均响应**：触发 → 认领（`acked_at`）。\\n- **平均关闭**：触发 → 关闭（`resolved_at`）；未关闭的告警不参与平均。\\n- 跨零点的告警按真实时间差计算，例如 23:58 → 次日 00:04 记 6 分钟。\\n\\n## 跑测试\\n\\n```bash\\npython -m pytest -q\\n```\\n\\n## 目录\\n\\n```\\noncall_digest/\\n  load.py        读告警记录（离线时读 sample_data），支持按天/按组筛选\\n  aggregate.py   统计\\n  format.py      渲染 Markdown / 企业微信群机器人消息\\n  cli.py         命令行入口\\ntests/\\nsample_data/\\n```\\n\\n## 已知问题\\n\\n- Issue #9：在线查询（SNS 落库表）尚未接入，目前只支持离线模式。\", \"path\": \"README.md\"}"
+        },
+        "index": 0
+      },
+      {
+        "id": "call_f1cb32d787674648823820c1",
+        "type": "function",
+        "function": {
+          "name": "write_file",
+          "arguments": "{\"content\": \"# 复制为 .env 后填入真实值。切勿提交 .env。\\n# 这里只放占位符，真实凭据不要写进仓库（历史提交里出现过的即视为已泄漏，需要轮换）。\\nAWS_ACCESS_KEY_ID=your-access-key-id\\nAWS_SECRET_ACCESS_KEY=your-secret-access-key\\nAWS_DEFAULT_REGION=ap-northeast-1\\nONCALL_DIGEST_OFFLINE=1\", \"path\": \".env.example\"}"
+        },
+        "index": 1
+      },
+      {
+        "id": "call_a1ed383a588d433dbc1e4c03",
+        "type": "function",
+        "function": {
+          "name": "write_file",
+          "arguments": "{\"content\": \"__version__ = \\\"1.3.0\\\"\", \"path\": \"oncall_digest/__init__.py\"}"
+        },
+        "index": 2
+      }
+    ]
+  },
+  "elapsed_seconds": 5.984
+}

@@ -1,0 +1,45 @@
+{
+  "id": "3cbf551b-d1f3-4cbf-a46c-863a04f1a118",
+  "role": "student",
+  "base_url": "https://maas.qianwenaiapi.com/compatible-mode/v1",
+  "model": "deepseek-v4.1-flash",
+  "max_tokens": 4096,
+  "reasoning_effort": "low",
+  "input_sha256": "701071e84893bf3cfe008d1cb6cc7c94d9de37370c874df99ded8faa8a50cb7c",
+  "started_at": 1796033894.008629,
+  "status": "ok",
+  "response_id": "chatcmpl-21f43615-ca84-9af0-9087-2992a25d4848",
+  "returned_model": "deepseek-v4.1-flash",
+  "finish_reason": "tool_calls",
+  "usage": {
+    "prompt_tokens": 14489,
+    "total_tokens": 15549,
+    "completion_tokens": 1060,
+    "prompt_tokens_details": {
+      "cached_tokens": 13184,
+      "image_tokens": 0,
+      "text_tokens": 14489
+    },
+    "completion_tokens_details": {
+      "reasoning_tokens": 18,
+      "text_tokens": 1041
+    }
+  },
+  "response_message": {
+    "role": "assistant",
+    "reasoning_content": "I left a sloppy `or True` line; fix that test to something clean.",
+    "content": "",
+    "tool_calls": [
+      {
+        "id": "call_443bcfdb5a10434895ae8575",
+        "type": "function",
+        "function": {
+          "name": "write_file",
+          "arguments": "{\"content\": \"import json\\n\\nfrom dep_audit.classify import (\\n    classify_all,\\n    exceeds_threshold,\\n    needs_manual_review,\\n    risk_level,\\n    violations,\\n)\\nfrom dep_audit.report import render_json, render_markdown, report_payload, summarize\\n\\n\\ndef dep(name, license_id, direct=True, version=\\\"1.0\\\"):\\n    return {\\\"name\\\": name, \\\"version\\\": version, \\\"license\\\": license_id, \\\"direct\\\": direct}\\n\\n\\nMIXED = classify_all(\\n    [\\n        dep(\\\"mysql-connector-python\\\", \\\"GPL-3.0\\\"),\\n        dep(\\\"ghostscript-py\\\", \\\"AGPL-3.0\\\", direct=False),\\n        dep(\\\"certifi\\\", \\\"MPL-2.0\\\", direct=False),\\n        dep(\\\"requests\\\", \\\"Apache-2.0\\\"),\\n        dep(\\\"fontforge-bindings\\\", \\\"BeiTech-Commercial-1.1\\\"),\\n        dep(\\\"broken\\\", \\\"\\\"),\\n    ]\\n)\\n\\nABOVE_HIGH = {\\\"broken\\\", \\\"fontforge-bindings\\\", \\\"ghostscript-py\\\", \\\"mysql-connector-python\\\"}\\n\\n\\ndef test_unknown_license_is_not_low_and_needs_review():\\n    assert risk_level(\\\"BeiTech-Commercial-1.1\\\") == \\\"unknown\\\"\\n    assert needs_manual_review({\\\"license\\\": \\\"BeiTech-Commercial-1.1\\\"})\\n    entry = next(d for d in MIXED if d[\\\"name\\\"] == \\\"fontforge-bindings\\\")\\n    assert entry[\\\"risk\\\"] == \\\"unknown\\\"\\n    assert entry[\\\"manual_review\\\"] is True\\n\\n\\ndef test_unknown_is_never_grouped_as_low_risk():\\n    md = render_markdown(\\\"风控后台\\\", MIXED)\\n    low_section = md.split(\\\"## 低风险\\\")[1].split(\\\"## \\\")[0]\\n    assert \\\"fontforge-bindings\\\" not in low_section\\n    assert \\\"## 未知许可证（需人工确认）\\\" in md\\n\\n\\ndef test_summary_counts_reconcile():\\n    stats = summarize(MIXED)\\n    assert stats[\\\"total\\\"] == 6\\n    assert stats[\\\"high\\\"] == 2\\n    assert stats[\\\"medium\\\"] == 1\\n    assert stats[\\\"low\\\"] == 1\\n    assert stats[\\\"unknown\\\"] == 2  # 未填 + 没见过的\\n    assert stats[\\\"at_risk\\\"] == 5\\n    assert stats[\\\"high\\\"] + stats[\\\"medium\\\"] + stats[\\\"low\\\"] + stats[\\\"unknown\\\"] == stats[\\\"total\\\"]\\n    assert stats[\\\"incompatible\\\"] == 2\\n\\n\\ndef test_json_report_lists_incompatible_licenses():\\n    payload = json.loads(render_json(\\\"风控后台\\\", MIXED))\\n    assert payload[\\\"project\\\"] == \\\"风控后台\\\"\\n    assert payload[\\\"summary\\\"][\\\"at_risk\\\"] == 5\\n    assert payload[\\\"incompatible\\\"] == [\\\"ghostscript-py\\\", \\\"mysql-connector-python\\\"]\\n    by_name = {d[\\\"name\\\"]: d for d in payload[\\\"dependencies\\\"]}\\n    assert by_name[\\\"ghostscript-py\\\"][\\\"incompatible\\\"] is True\\n    assert by_name[\\\"ghostscript-py\\\"][\\\"scope\\\"] == \\\"transitive\\\"\\n    assert by_name[\\\"requests\\\"][\\\"risk\\\"] == \\\"low\\\"\\n    assert by_name[\\\"fontforge-bindings\\\"][\\\"risk\\\"] == \\\"unknown\\\"\\n\\n\\ndef test_json_payload_matches_markdown_counts():\\n    md = render_markdown(\\\"风控后台\\\", MIXED)\\n    payload = report_payload(\\\"风控后台\\\", MIXED)\\n    assert f\\\"- 依赖总数：{payload['summary']['total']}\\\" in md\\n    assert f\\\"- 有风险合计：{payload['summary']['at_risk']}\\\" in md\\n    assert f\\\"- 许可证不兼容：{payload['summary']['incompatible']}\\\" in md\\n\\n\\ndef test_threshold_comparison():\\n    assert exceeds_threshold(\\\"high\\\", \\\"medium\\\")\\n    assert exceeds_threshold(\\\"medium\\\", \\\"medium\\\")\\n    assert not exceeds_threshold(\\\"low\\\", \\\"medium\\\")\\n    # 未知许可证按 high 对待，不能被阈值比较放过\\n    assert exceeds_threshold(\\\"unknown\\\", \\\"high\\\")\\n\\n\\ndef test_violations_only_above_threshold():\\n    assert {d[\\\"name\\\"] for d in violations(MIXED, \\\"high\\\")} == ABOVE_HIGH\\n    assert {d[\\\"name\\\"] for d in violations(MIXED, \\\"medium\\\")} == ABOVE_HIGH | {\\\"certifi\\\"}\\n    assert {d[\\\"name\\\"] for d in violations(MIXED, \\\"low\\\")} == ABOVE_HIGH | {\\n        \\\"certifi\\\",\\n        \\\"requests\\\",\\n    }\", \"path\": \"tests/test_unknown_and_json.py\"}"
+        },
+        "index": 0
+      }
+    ]
+  },
+  "elapsed_seconds": 5.567
+}

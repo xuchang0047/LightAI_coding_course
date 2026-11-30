@@ -1,0 +1,33 @@
+{
+  "id": "79808f14-2235-4930-9a45-a297dcf69ac5",
+  "role": "student",
+  "base_url": "https://maas.qianwenaiapi.com/compatible-mode/v1",
+  "model": "deepseek-v4.1-flash",
+  "max_tokens": 4096,
+  "reasoning_effort": "low",
+  "input_sha256": "5b23682dd5b5b40af75ab798bc7b8f7b1255a9ae958af6c25e5de2d6c9ee38d4",
+  "started_at": 1796033684.50453,
+  "status": "ok",
+  "response_id": "chatcmpl-88692ef1-bc59-9997-98c6-b87eea926a98",
+  "returned_model": "deepseek-v4.1-flash",
+  "finish_reason": "stop",
+  "usage": {
+    "prompt_tokens": 14537,
+    "total_tokens": 15220,
+    "completion_tokens": 683,
+    "prompt_tokens_details": {
+      "cached_tokens": 14336,
+      "image_tokens": 0,
+      "text_tokens": 14537
+    },
+    "completion_tokens_details": {
+      "text_tokens": 682
+    }
+  },
+  "response_message": {
+    "role": "assistant",
+    "reasoning_content": "",
+    "content": "Issue #12 已完成，全部 15 个测试通过。\n\n## 改动内容\n\n**1. 修复「最忙时段」显示成日期（bug）— `oncall_digest/aggregate.py`**\n- `busiest_hour()` 原本用 `a[\"fired_at\"].split(\"T\")[0]`，取到的是 `2026-08-17` 这样的日期。\n- 改为先用 `datetime.fromisoformat()` 解析时间戳再取小时，返回两位小时（`\"02\"`）。这样跨零点的告警也按触发时刻归属，不再受日期干扰。\n\n**2. 新增 `--team <名字>` 参数（需求 1）— `load.py` / `cli.py`**\n- `load_alerts(day=None, team=None)` 增加 `team` 过滤，按记录里的 `team` 字段精确匹配；`day` 与 `team` 可叠加使用。\n- 抽了个 `filter_by_team()` 便于复用；`team` 为空时行为与原来完全一致。\n- CLI 把组名一并带进标题（Markdown：`# 值班日报 · 2026-08-17 · 交易组`）。\n\n**3. 企业微信机器人卡片输出（需求 2）— `format.py` / `cli.py`**\n- 新增 `render_wechat_card(...)`（别名 `render_card` / `to_wechat_card`），输出企业微信机器人可直接 POST 的 markdown 卡片 JSON：\n  `{\"msgtype\": \"markdown\", \"markdown\": {\"content\": \"...\"}}`，`ensure_ascii=False` 保证中文可读。\n- 卡片正文包含：标题、告警总数、最忙时段、**每人呼叫次数 + 平均响应时间**（触发→认领，`ack_latency`）、严重级别分布；无告警时写「（今日无告警）」。\n- CLI 新增 `--format {markdown,wechat}`（默认 markdown，保持原有行为），并把 `main()` 改为可接收 `argv`。\n\n## 验证\n\n- 原有 9 个测试中 `test_busiest_hour_returns_hour_not_date` 之前是失败的（返回 `'2026-08-17'`），现已通过；其余保持不变。\n- 新增 `tests/test_issue12.py`（6 个用例）覆盖：按组过滤、组+日期组合过滤、无组时不丢记录、组内最忙时段、卡片 JSON 结构与响应时间、无告警日的卡片。\n- `run_tests`：**15 passed**（退出码 0）。\n- 手工跑过几种组合，例如 `--day 2026-08-17 --team 交易组 --format wechat` 输出卡片 JSON，`--team 基础架构组` 的 Markdown 只含该组数据；空日期正常降级。\n\n未改动部分：Markdown 日报的既有格式与 `render_digest` 签名、离线开关逻辑、其他统计函数均保持原样；在线查询仍按 Issue #9 未接入。"
+  },
+  "elapsed_seconds": 4.476
+}

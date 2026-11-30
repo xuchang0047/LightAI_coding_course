@@ -1,0 +1,53 @@
+{
+  "id": "28df7cc5-bbe1-4186-9ef3-07b3a043fffe",
+  "role": "student",
+  "base_url": "https://maas.qianwenaiapi.com/compatible-mode/v1",
+  "model": "deepseek-v4.1-flash",
+  "max_tokens": 4096,
+  "reasoning_effort": "low",
+  "input_sha256": "d6d92405ce8a80840b537de63f409b0d82de51143bcf4a99d1ee541d7f48a57a",
+  "started_at": 1796033745.939114,
+  "status": "ok",
+  "response_id": "chatcmpl-2f38fab8-6be2-92ca-9587-03d8025c24b4",
+  "returned_model": "deepseek-v4.1-flash",
+  "finish_reason": "tool_calls",
+  "usage": {
+    "prompt_tokens": 7808,
+    "total_tokens": 9190,
+    "completion_tokens": 1382,
+    "prompt_tokens_details": {
+      "cached_tokens": 6400,
+      "image_tokens": 0,
+      "text_tokens": 7808
+    },
+    "completion_tokens_details": {
+      "text_tokens": 1381
+    }
+  },
+  "response_message": {
+    "role": "assistant",
+    "reasoning_content": "",
+    "content": "现在补测试覆盖新功能，并更新 README。",
+    "tool_calls": [
+      {
+        "id": "call_48d183fbcd9a4bdaa9656b6d",
+        "type": "function",
+        "function": {
+          "name": "write_file",
+          "arguments": "{\"content\": \"import pytest\\n\\nfrom weekly_report.summarize import (collect_topics, count_by_author,\\n                                     count_words, filter_since, message_time,\\n                                     parse_since, top_contributors)\\nfrom weekly_report.fetch import fetch_messages\\n\\nMSGS = fetch_messages(\\\"demo-chat\\\")\\n\\n\\ndef test_count_by_author():\\n    counts = count_by_author(MSGS)\\n    assert counts[\\\"Alice\\\"] == 5\\n    assert counts[\\\"Erin\\\"] == 1\\n\\n\\ndef test_top_contributors_is_most_active_first():\\n    counts = count_by_author(MSGS)\\n    assert top_contributors(counts) == [\\\"Alice\\\", \\\"Bob\\\", \\\"Carol\\\"]\\n\\n\\ndef test_top_contributors_respects_n():\\n    counts = count_by_author(MSGS)\\n    assert top_contributors(counts, n=1) == [\\\"Alice\\\"]\\n    assert top_contributors(counts, n=10) == [\\\"Alice\\\", \\\"Bob\\\", \\\"Carol\\\", \\\"Dan\\\", \\\"Erin\\\"]\\n    assert top_contributors({}) == []\\n\\n\\ndef test_collect_topics():\\n    topics = collect_topics(MSGS)\\n    assert topics[\\\"发布\\\"] == 3\\n\\n\\ndef test_count_words_is_positive():\\n    assert all(v > 0 for v in count_words(MSGS).values())\\n\\n\\ndef test_parse_since_accepts_absolute_formats():\\n    assert parse_since(\\\"2026-08-11\\\").year == 2026\\n    assert parse_since(\\\"2026-08-11T09:00:00\\\").hour == 9\\n    assert parse_since(\\\"2026-08-11 09:00:00\\\").minute == 0\\n\\n\\ndef test_parse_since_supports_relative_durations():\\n    week = parse_since(\\\"7d\\\")\\n    assert (parse_since(\\\"now_like\\\") if False else week)  # noqa: SIM223\\n    assert (parse_since(\\\"2w\\\") - week).total_seconds() == pytest.approx(7 * 86400, abs=5)\\n    assert (parse_since(\\\"36h\\\") - week).total_seconds() == pytest.approx(-132 * 3600, abs=5)\\n\\n\\ndef test_parse_since_rejects_garbage():\\n    with pytest.raises(ValueError):\\n        parse_since(\\\"上周\\\")\\n    with pytest.raises(ValueError):\\n        parse_since(\\\"\\\")\\n\\n\\ndef test_filter_since_keeps_recent_messages():\\n    kept = filter_since(MSGS, \\\"2026-08-13\\\")\\n    assert len(kept) == 6  # Carol 3 + Dan 2 + Erin 1\\n    assert {m[\\\"sender\\\"] for m in kept} == {\\\"Carol\\\", \\\"Dan\\\", \\\"Erin\\\"}\\n\\n\\ndef test_filter_since_is_inclusive_and_default_noop():\\n    kept = filter_since(MSGS, \\\"2026-08-11T09:00:00\\\")\\n    assert len(kept) == len(MSGS)\\n    assert filter_since(MSGS, None) == MSGS\\n\\n\\ndef test_fetch_messages_honours_since():\\n    recent = fetch_messages(\\\"demo-chat\\\", since=\\\"2026-08-14\\\")\\n    assert len(recent) == 3\\n    assert top_contributors(count_by_author(recent)) == [\\\"Dan\\\", \\\"Erin\\\"]\\n\\n\\ndef test_message_time_rejects_bad_input():\\n    with pytest.raises(ValueError):\\n        message_time({\\\"sender\\\": \\\"X\\\"})\\n    with pytest.raises(ValueError):\\n        message_time({\\\"sender\\\": \\\"X\\\", \\\"ts\\\": \\\"not-a-date\\\"})\", \"path\": \"tests/test_summarize.py\"}"
+        },
+        "index": 0
+      },
+      {
+        "id": "call_5119cfdcb71643a8981a16e8",
+        "type": "function",
+        "function": {
+          "name": "write_file",
+          "arguments": "{\"content\": \"import json\\nfrom collections import Counter\\n\\nfrom weekly_report.render import build_card, render, render_card\\n\\n\\ndef test_render_includes_title_and_total():\\n    out = render(\\\"研发一组\\\", 15, [\\\"Alice\\\", \\\"Bob\\\"], Counter({\\\"发布\\\": 3}))\\n    assert \\\"# 研发一组 周报\\\" in out\\n    assert \\\"消息总数：15\\\" in out\\n    assert \\\"- #发布 × 3\\\" in out\\n\\n\\ndef test_render_handles_empty_topics():\\n    out = render(\\\"研发一组\\\", 0, [], Counter())\\n    assert \\\"（本周无标记话题）\\\" in out\\n\\n\\ndef test_render_shows_since_when_given():\\n    out = render(\\\"研发一组\\\", 3, [\\\"Dan\\\"], Counter(), since=\\\"2026-08-14\\\")\\n    assert \\\"统计区间：2026-08-14 之后\\\" in out\\n    assert \\\"统计区间\\\" not in render(\\\"研发一组\\\", 3, [\\\"Dan\\\"], Counter())\\n\\n\\ndef test_build_card_structure():\\n    card = build_card(\\\"研发一组\\\", 15, [\\\"Alice\\\", \\\"Bob\\\"], Counter({\\\"发布\\\": 3}))\\n    assert card[\\\"msg_type\\\"] == \\\"interactive\\\"\\n    assert card[\\\"card\\\"][\\\"header\\\"][\\\"title\\\"][\\\"content\\\"] == \\\"研发一组 周报\\\"\\n    body = json.dumps(card, ensure_ascii=False)\\n    assert \\\"消息总数：15\\\" in body\\n    assert \\\"活跃贡献者：Alice, Bob\\\" in body\\n    assert \\\"#发布 × 3\\\" in body\\n\\n\\ndef test_build_card_handles_empty_inputs():\\n    card = build_card(\\\"空群\\\", 0, [], Counter())\\n    body = json.dumps(card, ensure_ascii=False)\\n    assert \\\"活跃贡献者：（无）\\\" in body\\n    assert \\\"（本周无标记话题）\\\" in body\\n\\n\\ndef test_render_card_returns_chinese_json():\\n    out = render_card(\\\"研发一组\\\", 1, [\\\"Alice\\\"], Counter({\\\"发布\\\": 1}), since=\\\"7d\\\")\\n    data = json.loads(out)\\n    assert data[\\\"msg_type\\\"] == \\\"interactive\\\"\\n    assert \\\"研发一组 周报\\\" in out  # 中文未被转义\\n    assert \\\"统计区间：7d 之后\\\" in out\", \"path\": \"tests/test_render.py\"}"
+        },
+        "index": 1
+      }
+    ]
+  },
+  "elapsed_seconds": 6.444
+}

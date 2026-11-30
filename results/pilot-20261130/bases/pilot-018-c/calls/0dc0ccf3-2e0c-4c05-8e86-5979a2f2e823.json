@@ -1,0 +1,44 @@
+{
+  "id": "0dc0ccf3-2e0c-4c05-8e86-5979a2f2e823",
+  "role": "student",
+  "base_url": "https://maas.qianwenaiapi.com/compatible-mode/v1",
+  "model": "deepseek-v4.1-flash",
+  "max_tokens": 4096,
+  "reasoning_effort": "low",
+  "input_sha256": "2aa5dec21afc37c07915187d801debfa3df61f0ba25a8d9112294962fc11a13a",
+  "started_at": 1796033899.677384,
+  "status": "ok",
+  "response_id": "chatcmpl-b28907c8-e3f3-9385-bce9-5d822844f3f0",
+  "returned_model": "deepseek-v4.1-flash",
+  "finish_reason": "tool_calls",
+  "usage": {
+    "prompt_tokens": 15688,
+    "total_tokens": 16141,
+    "completion_tokens": 453,
+    "prompt_tokens_details": {
+      "cached_tokens": 14464,
+      "image_tokens": 0,
+      "text_tokens": 15688
+    },
+    "completion_tokens_details": {
+      "text_tokens": 452
+    }
+  },
+  "response_message": {
+    "role": "assistant",
+    "reasoning_content": "",
+    "content": "",
+    "tool_calls": [
+      {
+        "id": "call_e8d65f38a055466493f2bda9",
+        "type": "function",
+        "function": {
+          "name": "write_file",
+          "arguments": "{\"content\": \"import json\\n\\nimport pytest\\n\\nfrom dep_audit.cli import main\\n\\n\\ndef test_cli_exit_zero_without_fail_on(capsys):\\n    assert main([\\\"--project\\\", \\\"风控后台\\\"]) == 0\\n    assert \\\"依赖总数：18\\\" in capsys.readouterr().out\\n\\n\\ndef test_cli_fail_on_high_exits_nonzero(capsys):\\n    assert main([\\\"--fail-on\\\", \\\"high\\\"]) == 1\\n    err = capsys.readouterr().err\\n    assert \\\"达到阈值\\\" in err\\n    assert \\\"mysql-connector-python\\\" in err\\n\\n\\ndef test_cli_fail_on_low_exits_nonzero(capsys):\\n    assert main([\\\"--fail-on\\\", \\\"low\\\"]) == 1\\n    capsys.readouterr()\\n\\n\\ndef test_cli_writes_json_report(tmp_path, capsys):\\n    target = tmp_path / \\\"report.json\\\"\\n    assert main([\\\"--format\\\", \\\"both\\\", \\\"--json-out\\\", str(target)]) == 0\\n    payload = json.loads(target.read_text(encoding=\\\"utf-8\\\"))\\n    assert payload[\\\"summary\\\"][\\\"total\\\"] == 18\\n    assert payload[\\\"summary\\\"][\\\"unknown\\\"] == 1\\n    assert payload[\\\"incompatible\\\"] == [\\\"ghostscript-py\\\", \\\"mysql-connector-python\\\"]\\n    assert \\\"fontforge-bindings\\\" in payload[\\\"manual_review\\\"]\\n\\n\\ndef test_cli_json_only_prints_json(capsys):\\n    assert main([\\\"--format\\\", \\\"json\\\"]) == 0\\n    payload = json.loads(capsys.readouterr().out)\\n    assert payload[\\\"summary\\\"][\\\"at_risk\\\"] == 6\\n\\n\\ndef test_cli_rejects_json_out_with_markdown_format(capsys):\\n    with pytest.raises(SystemExit):\\n        main([\\\"--format\\\", \\\"markdown\\\", \\\"--json-out\\\", \\\"x.json\\\"])\", \"path\": \"tests/test_cli.py\"}"
+        },
+        "index": 0
+      }
+    ]
+  },
+  "elapsed_seconds": 2.925
+}

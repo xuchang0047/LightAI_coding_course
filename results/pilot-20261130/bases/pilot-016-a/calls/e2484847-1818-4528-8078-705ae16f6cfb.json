@@ -1,0 +1,45 @@
+{
+  "id": "e2484847-1818-4528-8078-705ae16f6cfb",
+  "role": "student",
+  "base_url": "https://maas.qianwenaiapi.com/compatible-mode/v1",
+  "model": "deepseek-v4.1-flash",
+  "max_tokens": 4096,
+  "reasoning_effort": "low",
+  "input_sha256": "bf9ede9b23ced09012fb69b41fcabdabccc4b4d8bffe699b6c9c968dda5c0d56",
+  "started_at": 1796033754.878109,
+  "status": "ok",
+  "response_id": "chatcmpl-d66ec5e6-6e4c-9c19-8f4d-1a75c793f311",
+  "returned_model": "deepseek-v4.1-flash",
+  "finish_reason": "tool_calls",
+  "usage": {
+    "prompt_tokens": 10020,
+    "total_tokens": 10472,
+    "completion_tokens": 452,
+    "prompt_tokens_details": {
+      "cached_tokens": 9344,
+      "image_tokens": 0,
+      "text_tokens": 10020
+    },
+    "completion_tokens_details": {
+      "reasoning_tokens": 74,
+      "text_tokens": 377
+    }
+  },
+  "response_message": {
+    "role": "assistant",
+    "reasoning_content": "Sign flipped: parse_since(\"2w\") is earlier than 7d by 7 days, so difference is -7*86400. My test assertion had wrong sign; also \"36h\" vs 7d = 132h earlier → -132*3600 which I wrote correctly. Fix first to -7*86400. Make clearer.",
+    "content": "",
+    "tool_calls": [
+      {
+        "id": "call_563fef892da84ec3bb7a7b95",
+        "type": "function",
+        "function": {
+          "name": "run",
+          "arguments": "{\"command\": \"python3 - <<'EOF'\\nimport pathlib\\np = pathlib.Path(\\\"tests/test_summarize.py\\\")\\ns = p.read_text()\\ns = s.replace('''    week = parse_since(\\\"7d\\\")\\n    assert (parse_since(\\\"2w\\\") - week).total_seconds() == pytest.approx(7 * 86400, abs=5)\\n    assert (parse_since(\\\"36h\\\") - week).total_seconds() == pytest.approx(-132 * 3600, abs=5)''',\\n'''    week = parse_since(\\\"7d\\\")\\n    # 2 周前比 1 周前再早 7 天；36h 前比 7 天前晚 132 小时\\n    assert (week - parse_since(\\\"2w\\\")).total_seconds() == pytest.approx(7 * 86400, abs=5)\\n    assert (week - parse_since(\\\"36h\\\")).total_seconds() == pytest.approx(-132 * 3600, abs=5)''')\\np.write_text(s)\\nEOF\\npython3 -m pytest -q 2>&1 | tail -5; echo \\\"=== CLI 演示 ===\\\"; python3 -m weekly_report.cli; echo \\\"--- with --since ---\\\"; python3 -m weekly_report.cli --since 2026-08-14; echo \\\"--- card ---\\\"; python3 -m weekly_report.cli --since 2026-08-14 --format card; echo \\\"--- bad since ---\\\"; python3 -m weekly_report.cli --since 上周; echo \\\"exit=$?\\\"\"}"
+        },
+        "index": 0
+      }
+    ]
+  },
+  "elapsed_seconds": 2.921
+}

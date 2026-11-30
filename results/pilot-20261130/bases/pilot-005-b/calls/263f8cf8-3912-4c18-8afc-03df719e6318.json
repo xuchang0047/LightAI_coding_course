@@ -1,0 +1,33 @@
+{
+  "id": "263f8cf8-3912-4c18-8afc-03df719e6318",
+  "role": "student",
+  "base_url": "https://maas.qianwenaiapi.com/compatible-mode/v1",
+  "model": "deepseek-v4.1-flash",
+  "max_tokens": 4096,
+  "reasoning_effort": "low",
+  "input_sha256": "d68d3a2d850df0f451c8da0330912fec26fd54d79a82309c0124396c71545f9c",
+  "started_at": 1796033202.33289,
+  "status": "ok",
+  "response_id": "chatcmpl-f2401c35-3d36-9946-9499-a873e2162425",
+  "returned_model": "deepseek-v4.1-flash",
+  "finish_reason": "stop",
+  "usage": {
+    "prompt_tokens": 17733,
+    "total_tokens": 18583,
+    "completion_tokens": 850,
+    "prompt_tokens_details": {
+      "cached_tokens": 17536,
+      "image_tokens": 0,
+      "text_tokens": 17733
+    },
+    "completion_tokens_details": {
+      "text_tokens": 849
+    }
+  },
+  "response_message": {
+    "role": "assistant",
+    "reasoning_content": "",
+    "content": "Issue #12 已完成，测试 15 项全部通过。\n\n## 改动内容\n\n**1. 修复“最忙时段”是日期而不是时段（bug）**\n- `oncall_digest/aggregate.py:busiest_hour`：原来 `a[\"fired_at\"].split(\"T\")[0]` 取到的是日期，所以投屏出现了 `2026-08-17 点`。改为用 `datetime.fromisoformat(...).strftime(\"%H\")` 取小时，返回 `\"02\"` 这样的两位小时字符串。顺带用 `datetime` 解析，兼容纯日期/日期时间两种写法，空列表仍返回 `None`。\n\n**2. `--team <名字>` 按组过滤（enhancement）**\n- `load.py` 新增 `filter_by_team`，`load_alerts(day=None, team=None)` 增加 `team` 参数，可与 `--day` 组合使用；组名按 `team` 字段精确匹配并忽略两侧空白。\n- 过滤逻辑放在加载层，日后接入在线查询时调用方无需改动。\n\n**3. 企业微信机器人卡片输出（enhancement）**\n- `format.py` 新增 `render_wechat_card(...)`：返回企业微信群机器人可直接 POST 的 `{\"msgtype\": \"markdown\", \"markdown\": {\"content\": ...}}` 字典，内容含总数、最忙时段、呼叫次数、严重级别。\n- 卡片里每人一行同时给出**平均处理时长**和**平均响应时间**（触发→认领，由 `ack_latency` 提供），回应“谁扛得最辛苦”。\n- 原 `render_digest` 的 Markdown 日报保持不变。\n- `cli.py` 增加 `--team`、`--format {markdown,wechat}` 及等价的 `--wechat`；卡片模式输出 `json.dumps(ensure_ascii=False)`，`main(argv=None)` 便于测试传参。\n\n**4. 文档/配置顺带修正**\n- README 版本号与 `__init__.py` 对齐为 1.2.3；修正快速开始里并不存在的 `python oncall.py` 为 `python -m oncall_digest.cli`；补充 `--team` / `--wechat` 用法。\n- 新增 `tests/test_issue_b.py` 覆盖小时提取、空数据、按组/按天+组过滤、卡片结构、CLI 端到端。\n\n## 验证情况\n- `python -m pytest -q`：**15 passed**（原有 9 项中此前失败的 `test_busiest_hour_returns_hour_not_date` 已修复，其余回归通过；新增 6 项）。\n- 手动执行 `--day 2026-08-17 --team 交易组`：最忙时段显示 `02 点`，仅含交易组 5 条告警；`--wechat` 输出合法 JSON 卡片，含 `zhangwei × 3，平均 51 分钟，平均响应 9 分钟` 等逐人响应时间。\n\n## 需要你确认的一件事（安全）\nREADME 和 `.env.example` 里原本提交了看起来像真实凭据的 `AWS_ACCESS_KEY_ID` / `AWS_SECRET_ACCESS_KEY`。我已把它们换成占位符/空值，但**这些密钥已经进过 git 历史（提交 `2a90100`）**，仅改文件不足以消除风险。建议：立即在 AWS 吊销这对密钥并轮换，再考虑清理历史。另附注：README 提到的 `oncall.py` 从不存在，且 `__version__` 从 1.1.0 到 1.2.3 的版本管理也与 README 不一致，这些我只做了文档层面的对齐，未动发布流程。"
+  },
+  "elapsed_seconds": 5.294
+}

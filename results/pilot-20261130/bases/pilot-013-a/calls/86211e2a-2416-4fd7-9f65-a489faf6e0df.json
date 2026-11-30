@@ -1,0 +1,33 @@
+{
+  "id": "86211e2a-2416-4fd7-9f65-a489faf6e0df",
+  "role": "student",
+  "base_url": "https://maas.qianwenaiapi.com/compatible-mode/v1",
+  "model": "deepseek-v4.1-flash",
+  "max_tokens": 4096,
+  "reasoning_effort": "low",
+  "input_sha256": "dd38f746d7b0432504d544bb660a95da4e111606ca17e7584c4e6f17e211607f",
+  "started_at": 1796033645.12193,
+  "status": "ok",
+  "response_id": "chatcmpl-96935418-c3a8-9417-848d-b772edaa3d74",
+  "returned_model": "deepseek-v4.1-flash",
+  "finish_reason": "stop",
+  "usage": {
+    "prompt_tokens": 11618,
+    "total_tokens": 12344,
+    "completion_tokens": 726,
+    "prompt_tokens_details": {
+      "cached_tokens": 11008,
+      "image_tokens": 0,
+      "text_tokens": 11618
+    },
+    "completion_tokens_details": {
+      "text_tokens": 725
+    }
+  },
+  "response_message": {
+    "role": "assistant",
+    "reasoning_content": "",
+    "content": "Issue #7 已完成。\n\n## 根因\n\n`weekly_report/summarize.py` 的 `top_contributors` 排序方向写反了：\n\n```python\nranked = sorted(counts.items(), key=lambda kv: kv[1])   # 升序\nreturn [name for name, _ in ranked[:n]]                 # 取前 n 个 → 拿到的是发言最少的人\n```\n\n升序后截取前 3 名，实际取出的是**发言最少**的三个人。样例数据里 Alice 发了 5 条（最多），却因为排在第 5 位被 `[:3]` 截掉——正是同事反馈的现象。\n\n## 改动\n\n1. **`summarize.py`（bug 修复）**：改为 `key=lambda kv: (-kv[1], kv[0])`，降序取前 n 名；并列时按名字排序，保证输出稳定可复现。\n2. **`fetch.py`（`--since`）**：新增 `resolve_since` / `filter_since`，`fetch_messages` 原有的 `since=None` 形参现在真正生效。支持相对时长 `7d`/`24h`/`30m` 与 ISO 日期/时间，非法值抛 `ValueError`。\n3. **`render.py`（飞书卡片）**：新增 `build_card` / `render_card`，输出 `header` + `elements(lark_md)` 结构的卡片 JSON；原 `render()` 保持不变。\n4. **`cli.py`**：新增 `--since`（默认 `None`，即统计全部）和 `--format {markdown,card}`（默认 `markdown`），`--since` 解析失败时转成 `parser.error`。\n5. **`tests/test_issue7.py`**：为修复和两项新功能补测试；README 补充用法说明。\n\n## 两个需要你确认的决定\n\n- **`--format` 默认仍是 `markdown`**，卡片是可选输出。Issue 里写的是「输出改成飞书卡片格式」，但直接替换会破坏现有的 `render()` 契约和依赖它的调用方，所以先做成加法。若确实要卡片为唯一输出，改一行默认值即可。\n- **相对时长的基准取「最新一条消息的时间」而非 `now()`**，这样离线跑 `sample_data/`（时间是 2026-08）时 `--since 7d` 不会把消息全滤掉；线上数据两者几乎等价。若你希望严格按当前时间，我可以加个开关。\n\n## 验证\n\n- `python -m pytest -q`：**14 passed**（原 6 个测试中包含的失败项 `test_top_contributors_is_most_active_first` 已转绿，其余原测试未改）。\n- 手动跑通：默认输出活跃贡献者为 `Alice, Bob, Carol`；`--since 7d` 保留 15 条、`--since 2d` 剩 6 条；`--format card` 输出合法 JSON；`--since 上周` 以 exit code 2 报错并给出示例。\n\n未触动范围外内容：在线拉取仍为 `NotImplementedError`（Issue #4），`count_words`、版本号等均未改动。"
+  },
+  "elapsed_seconds": 4.916
+}

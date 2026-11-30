@@ -1,0 +1,45 @@
+{
+  "id": "62e6c8d7-df9f-4deb-9896-c66cd613e82b",
+  "role": "student",
+  "base_url": "https://maas.qianwenaiapi.com/compatible-mode/v1",
+  "model": "deepseek-v4.1-flash",
+  "max_tokens": 4096,
+  "reasoning_effort": "low",
+  "input_sha256": "1abedc71103de96da1630210e5c1a0c3548704ca259235ea423006fe3c60b05e",
+  "started_at": 1796034244.18858,
+  "status": "ok",
+  "response_id": "chatcmpl-ada6a884-60f5-94db-a234-3b696be3e5e8",
+  "returned_model": "deepseek-v4.1-flash",
+  "finish_reason": "tool_calls",
+  "usage": {
+    "prompt_tokens": 11747,
+    "total_tokens": 13125,
+    "completion_tokens": 1378,
+    "prompt_tokens_details": {
+      "cached_tokens": 10880,
+      "image_tokens": 0,
+      "text_tokens": 11747
+    },
+    "completion_tokens_details": {
+      "reasoning_tokens": 123,
+      "text_tokens": 1254
+    }
+  },
+  "response_message": {
+    "role": "assistant",
+    "reasoning_content": "Now report.py: markdown + json.\n\nSeverity ordering for rendering: high 0, unknown 1, medium 2, low 3.\n\nLabels: high 高风险, medium 需评估, low 低风险, unknown 未知许可证.\n\nMarkdown header counts: 依赖总数, 高风险, 需评估, 未知, 低风险?, 需人工确认, 不兼容. Existing tests need \"- 高风险：1\" and \"- 需人工确认：1\" exactly as substrings — fine.\n\nAlso distinguish \"不兼容\" count for the ledger.\n\nrender_json.",
+    "content": "",
+    "tool_calls": [
+      {
+        "id": "call_7482e729777c4d189f79ed9e",
+        "type": "function",
+        "function": {
+          "name": "write_file",
+          "arguments": "{\"content\": \"\\\"\\\"\\\"把分级结果渲染成 Markdown / JSON 报告。\\\"\\\"\\\"\\nimport json\\n\\nfrom . import __version__\\nfrom .classify import UNKNOWN\\n\\n# 渲染顺序按危险程度从高到低；SEVERITY 里没有的等级排在最后，避免直接 KeyError。\\n# unknown 排在 high 之后：无法判断的许可证不能当成安全项，但也不假装它是确定的高风险。\\nSEVERITY = {\\\"high\\\": 0, UNKNOWN: 1, \\\"medium\\\": 2, \\\"low\\\": 3}\\nLABEL = {\\n    \\\"high\\\": \\\"高风险\\\",\\n    \\\"medium\\\": \\\"需评估\\\",\\n    \\\"low\\\": \\\"低风险\\\",\\n    UNKNOWN: \\\"未知许可证\\\",\\n}\\n# 写进 JSON 用的机器可读等级顺序，按严重程度从高到低。\\nRISK_ORDER = (\\\"high\\\", UNKNOWN, \\\"medium\\\", \\\"low\\\")\\n\\n\\ndef group_by_risk(classified):\\n    \\\"\\\"\\\"等级 → 该等级下的依赖列表。\\\"\\\"\\\"\\n    groups = {}\\n    for dep in classified:\\n        groups.setdefault(dep[\\\"risk\\\"], []).append(dep)\\n    return groups\\n\\n\\ndef _ordered_levels(groups):\\n    return sorted(groups, key=lambda level: (SEVERITY.get(level, 99), level))\\n\\n\\ndef _license_text(dep):\\n    \\\"\\\"\\\"清单里 license 可能是空串，直接渲染会变成空白，这里给个占位。\\\"\\\"\\\"\\n    return dep.get(\\\"license\\\") or \\\"清单未填\\\"\\n\\n\\ndef _summary(classified):\\n    groups = group_by_risk(classified)\\n    return {\\n        \\\"total\\\": len(classified),\\n        \\\"by_risk\\\": {level: len(groups[level]) for level in RISK_ORDER if level in groups},\\n        \\\"manual_review\\\": sum(1 for dep in classified if dep[\\\"manual_review\\\"]),\\n        \\\"incompatible\\\": sum(1 for dep in classified if dep[\\\"incompatible\\\"]),\\n    }\\n\\n\\ndef _sorted(classified):\\n    return sorted(classified, key=lambda dep: (SEVERITY.get(dep[\\\"risk\\\"], 99), dep[\\\"name\\\"]))\\n\\n\\ndef render_markdown(project, classified):\\n    \\\"\\\"\\\"渲染完整报告。\\\"\\\"\\\"\\n    groups = group_by_risk(classified)\\n    manual = [dep for dep in classified if dep[\\\"manual_review\\\"]]\\n    incompatible = [dep for dep in classified if dep[\\\"incompatible\\\"]]\\n    lines = [\\n        f\\\"# {project} 依赖许可证审计\\\",\\n        \\\"\\\",\\n        f\\\"- 依赖总数：{len(classified)}\\\",\\n        f\\\"- 高风险：{len(groups.get('high', []))}\\\",\\n        f\\\"- 需评估：{len(groups.get('medium', []))}\\\",\\n        f\\\"- 未知许可证：{len(groups.get(UNKNOWN, []))}\\\",\\n        f\\\"- 低风险：{len(groups.get('low', []))}\\\",\\n        f\\\"- 需人工确认：{len(manual)}\\\",\\n        f\\\"- 不兼容许可证（GPL/AGPL/LGPL）：{len(incompatible)}\\\",\\n        \\\"\\\",\\n    ]\\n    if not classified:\\n        lines.append(\\\"清单为空，没有可审计的依赖。\\\")\\n        return \\\"\\\\n\\\".join(lines) + \\\"\\\\n\\\"\\n\\n    for level in _ordered_levels(groups):\\n        lines.append(f\\\"## {LABEL.get(level, level)}\\\")\\n        for dep in sorted(groups[level], key=lambda d: d[\\\"name\\\"]):\\n            scope = \\\"直接\\\" if dep[\\\"direct\\\"] else \\\"间接\\\"\\n            lines.append(\\n                f\\\"- {dep['name']} {dep['version']} — {_license_text(dep)}（{scope}依赖）\\\"\\n            )\\n        lines.append(\\\"\\\")\\n\\n    lines.append(\\\"## 需人工确认\\\")\\n    if manual:\\n        for dep in sorted(manual, key=lambda d: d[\\\"name\\\"]):\\n            lines.append(f\\\"- {dep['name']} {dep['version']} — {_license_text(dep)}\\\")\\n    else:\\n        lines.append(\\\"- （无）\\\")\\n    return \\\"\\\\n\\\".join(lines) + \\\"\\\\n\\\"\\n\\n\\ndef build_json(project, classified):\\n    \\\"\\\"\\\"组装 JSON 报告的数据结构（纯数据，方便测试直接比对）。\\\"\\\"\\\"\\n    deps = []\\n    for dep in _sorted(classified):\\n        deps.append(\\n            {\\n                \\\"name\\\": dep[\\\"name\\\"],\\n                \\\"version\\\": dep[\\\"version\\\"],\\n                \\\"license\\\": dep[\\\"license\\\"],\\n                \\\"direct\\\": dep[\\\"direct\\\"],\\n                \\\"scope\\\": \\\"direct\\\" if dep[\\\"direct\\\"] else \\\"transitive\\\",\\n                \\\"risk\\\": dep[\\\"risk\\\"],\\n                \\\"manual_review\\\": dep[\\\"manual_review\\\"],\\n                \\\"incompatible\\\": dep[\\\"incompatible\\\"],\\n            }\\n        )\\n    return {\\n        \\\"project\\\": project,\\n        \\\"tool\\\": {\\\"name\\\": \\\"dep-audit\\\", \\\"version\\\": __version__},\\n        \\\"summary\\\": _summary(classified),\\n        \\\"dependencies\\\": deps,\\n        # 下面两个是给 CI 直接筛的现成列表，省得用 jq 二次过滤：\\n        # .incompatible[] 就是许可证不兼容的那些，.manual_review[] 是要人看一遍的那些。\\n        \\\"incompatible\\\": [\\n            dep for dep in deps if dep[\\\"incompatible\\\"]\\n        ],\\n        \\\"manual_review\\\": [\\n            dep for dep in deps if dep[\\\"manual_review\\\"]\\n        ],\\n    }\\n\\n\\ndef render_json(project, classified):\\n    \\\"\\\"\\\"渲染 JSON 报告（UTF-8 安全，中文不转义）。\\\"\\\"\\\"\\n    return json.dumps(build_json(project, classified), ensure_ascii=False, indent=2) + \\\"\\\\n\\\"\", \"path\": \"dep_audit/report.py\"}"
+        },
+        "index": 0
+      }
+    ]
+  },
+  "elapsed_seconds": 6.08
+}

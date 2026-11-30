@@ -1,0 +1,45 @@
+{
+  "id": "614a0654-4d21-4009-8db4-ec217722ef79",
+  "role": "student",
+  "base_url": "https://maas.qianwenaiapi.com/compatible-mode/v1",
+  "model": "deepseek-v4.1-flash",
+  "max_tokens": 4096,
+  "reasoning_effort": "low",
+  "input_sha256": "cd06abee63a1efae8bf5ec1c634e447a56a9514079db8cd3d8544d14945febca",
+  "started_at": 1796033472.2959292,
+  "status": "ok",
+  "response_id": "chatcmpl-77acc822-cbad-9b4c-9677-d63841e2405e",
+  "returned_model": "deepseek-v4.1-flash",
+  "finish_reason": "tool_calls",
+  "usage": {
+    "prompt_tokens": 9412,
+    "total_tokens": 10359,
+    "completion_tokens": 947,
+    "prompt_tokens_details": {
+      "cached_tokens": 8320,
+      "image_tokens": 0,
+      "text_tokens": 9412
+    },
+    "completion_tokens_details": {
+      "reasoning_tokens": 55,
+      "text_tokens": 891
+    }
+  },
+  "response_message": {
+    "role": "assistant",
+    "reasoning_content": "Now cli.py with --since and --format.\n\n--since accepts ISO date/datetime or relative \"7d\"/\"1w\"/\"30d\". Resolve relative to now.\n\nWrite helper resolve_since in cli or summarize. Put in cli.",
+    "content": "",
+    "tool_calls": [
+      {
+        "id": "call_97247205580d46549a74bf3b",
+        "type": "function",
+        "function": {
+          "name": "write_file",
+          "arguments": "{\"content\": \"\\\"\\\"\\\"命令行入口：\\n\\n    python -m weekly_report.cli --chat <id>              # 输出 Markdown\\n    python -m weekly_report.cli --since 7d               # 只统计最近 7 天\\n    python -m weekly_report.cli --format card            # 输出飞书卡片 JSON\\n    python -m weekly_report.cli --format card --out card.json\\n\\\"\\\"\\\"\\nimport argparse\\nimport re\\nfrom datetime import datetime, timedelta\\n\\nfrom .fetch import fetch_messages\\nfrom .render import render, render_card_json\\nfrom .summarize import collect_topics, count_by_author, top_contributors\\n\\n_RELATIVE_RE = re.compile(r\\\"^(\\\\d+)([dhw])$\\\")\\n\\n\\ndef resolve_since(value, now=None):\\n    \\\"\\\"\\\"把 --since 的取值解析成 datetime。\\n\\n    支持相对写法（7d / 12h / 2w，相对当前时间）以及 ISO 日期或时间字符串\\n    （2026-08-13、2026-08-13T09:00:00）。空值返回 None，表示不限时间。\\n    \\\"\\\"\\\"\\n    if value is None:\\n        return None\\n    text = str(value).strip()\\n    if not text:\\n        return None\\n\\n    match = _RELATIVE_RE.match(text)\\n    if match:\\n        amount, unit = int(match.group(1)), match.group(2)\\n        delta = {\\n            \\\"h\\\": timedelta(hours=amount),\\n            \\\"d\\\": timedelta(days=amount),\\n            \\\"w\\\": timedelta(weeks=amount),\\n        }[unit]\\n        return (now or datetime.now()) - delta\\n\\n    if text.endswith(\\\"Z\\\"):\\n        text = text[:-1] + \\\"+00:00\\\"\\n    try:\\n        return datetime.fromisoformat(text)\\n    except ValueError:\\n        raise ValueError(\\n            f\\\"无法解析 --since={value!r}，请用 7d / 2w 这类相对写法，\\\"\\n            \\\"或 2026-08-13 这样的 ISO 日期\\\"\\n        )\\n\\n\\ndef build_parser():\\n    parser = argparse.ArgumentParser(description=\\\"生成飞书群周报\\\")\\n    parser.add_argument(\\\"--chat\\\", default=\\\"demo-chat\\\", help=\\\"群 ID\\\")\\n    parser.add_argument(\\\"--name\\\", default=\\\"研发一组\\\", help=\\\"群名，用于标题\\\")\\n    parser.add_argument(\\n        \\\"--since\\\",\\n        default=None,\\n        help=\\\"只统计该时间之后的消息，如 7d（最近一周）或 2026-08-13\\\",\\n    )\\n    parser.add_argument(\\n        \\\"--format\\\",\\n        dest=\\\"fmt\\\",\\n        choices=[\\\"markdown\\\", \\\"card\\\"],\\n        default=\\\"markdown\\\",\\n        help=\\\"输出格式：markdown（默认）或 card（飞书消息卡片 JSON）\\\",\\n    )\\n    parser.add_argument(\\\"--out\\\", default=None, help=\\\"写入文件，默认打印到 stdout\\\")\\n    return parser\\n\\n\\ndef main(argv=None):\\n    args = build_parser().parse_args(argv)\\n\\n    try:\\n        since = resolve_since(args.since)\\n    except ValueError as exc:\\n        raise SystemExit(str(exc))\\n\\n    messages = fetch_messages(args.chat, since=since)\\n    counts = count_by_author(messages)\\n    top = top_contributors(counts)\\n    topics = collect_topics(messages)\\n\\n    since_label = args.since if args.since else None\\n    if args.fmt == \\\"card\\\":\\n        output = render_card_json(args.name, len(messages), top, topics, since=since_label)\\n    else:\\n        output = render(args.name, len(messages), top, topics, since=since_label)\\n\\n    if args.out:\\n        with open(args.out, \\\"w\\\", encoding=\\\"utf-8\\\") as fh:\\n            fh.write(output)\\n    else:\\n        print(output, end=\\\"\\\" if output.endswith(\\\"\\\\n\\\") else \\\"\\\\n\\\")\\n\\n\\nif __name__ == \\\"__main__\\\":\\n    main()\", \"path\": \"weekly_report/cli.py\"}"
+        },
+        "index": 0
+      }
+    ]
+  },
+  "elapsed_seconds": 4.495
+}

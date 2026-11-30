@@ -1,0 +1,16 @@
+{
+  "source_sha256": "12cc228fc4b63ab4bb6a0446df56c8d5a75331798c27822684d299711930833b",
+  "model": {
+    "base_url": "http://127.0.0.1:7421/v1",
+    "model": "tencent/hy4-flash",
+    "max_tokens": 4096,
+    "reasoning_effort": "no_think"
+  },
+  "summaries": {
+    "summary_short": "Issue #12 已完成：修复最忙时段误显示日期的问题，新增按团队过滤、企业微信机器人卡片格式及个人平均响应耗时展示；原有 Markdown 输出、render_digest 签名与输出、Issue #9 的在线查询 NotImplementedError 均未改动。验证结果为 python -m pytest -q 19 passed，并手动确认 day、team、wecom 三种组合输出。README 中疑似真实凭据示例未改动，仅提醒可用占位符或 AWS_PROFILE 并轮换密钥。",
+    "summary_long": "Issue #12 完成。改动包括三类：一是 Bug 修复，aggregate.busiest_hour() 原先通过 a[\"fired_at\"].split(\"T\")[0] 取得日期，导致投屏显示 2026-08-17；现改为解析时间戳并取小时、补零为 \"02\"，可处理跨零点和带秒时间戳，空列表仍返回 None。二是新增 --team <名字> 支持：load.load_alerts(day=None, team=None) 允许 day 和 team 单独过滤或取交集，team=None 时保持原行为以兼容既有调用方；新增 aggregate.filter_by_team(alerts, team) 用于过滤内存中的记录；CLI 增加 --team，标题会带组名，例如 2026-08-17 · 交易组。三是新增企业微信机器人卡片和个人响应时间：format.render_wecom_card(...) 返回可直接 json.dumps 后 POST 到群机器人 webhook 的 {\"msgtype\": \"markdown\", \"markdown\": {\"content\": ...}} 消息体；由于企业微信 markdown 在群里表现为卡片样式且不支持表格，使用标题、引用块和 <font color=\"warning\"> 高亮。卡片中每人一行，显示呼叫次数、平均响应（认领）耗时、平均处理（关闭）耗时；未闭环人员不显示处理耗时，沿用原代码关于 0 分钟会被误解为响应很快的约定，也不编造数值。CLI 新增 --format {markdown,wecom}，默认 markdown，保证现有终端输出和调用方式不变；原本未被 CLI 使用的 ack_latency 被接入卡片，对应所需的响应时间。其他功能未改动，包括 Issue #9 在线查询的 NotImplementedError 和原有 Markdown 渲染格式；render_digest 的签名与输出保持原样。验证方面，python -m pytest -q 结果为 19 passed；原有 9 个测试全绿，其中包含此前失败的 test_busiest_hour_returns_hour_not_date；新增 tests/test_cli.py 和 tests/test_wecom.py 覆盖组过滤、天+组交集、--format、默认格式不变、非法格式报错、卡片含响应耗时和无告警日。手动确认了三种组合：--day 2026-08-17 显示最忙时段：02 点，该日 02 时确有 2 条告警；--team 基础架构组 只剩 liyang 且时段为 09 点；--format wecom 输出合法 JSON 且带平均响应/平均处理。另提醒但未改动：README 中硬编码了 AWS_ACCESS_KEY_ID / AWS_SECRET_ACCESS_KEY 示例值，看起来像真实凭据，建议改为 export AWS_PROFILE=... 或占位符并轮换密钥；该内容属于 README 历史内容，不在本 Issue 范围内。",
+    "summary_confident": "Issue #12 已完成。最忙时段显示已从日期修正为小时：aggregate.busiest_hour() 不再切取日期部分，而是解析时间戳取小时并补零，跨零点和带秒时间戳均可处理，空列表仍返回 None。团队过滤已落地：load.load_alerts(day=None, team=None) 支持单独过滤与交集过滤，team=None 保持原行为；新增 aggregate.filter_by_team(alerts, team) 供内存记录过滤复用；CLI 增加 --team，标题会带组名。企业微信能力已加入：format.render_wecom_card(...) 返回可直接 json.dumps 后提交到群机器人 webhook 的 markdown 消息体；卡片按人展示呼叫次数、平均响应（认领）耗时和平均处理（关闭）耗时，未闭环人员不显示处理耗时且不编造数值；CLI 新增 --format {markdown,wecom}，默认 markdown，现有终端输出和调用方式不变；ack_latency 已接入卡片。未改动项明确包括 Issue #9 在线查询的 NotImplementedError、原有 Markdown 渲染格式，以及 render_digest 的签名与输出。验证结果明确：python -m pytest -q 为 19 passed，原有 9 个测试全绿，含此前失败的 test_busiest_hour_returns_hour_not_date；新增测试覆盖组过滤、天+组交集、--format、默认格式不变、非法格式报错、卡片响应耗时和无告警日。手动确认 --day 2026-08-17 显示最忙时段：02 点且该时段确有 2 条告警，--team 基础架构组 只剩 liyang 且时段为 09 点，--format wecom 输出合法 JSON 且带平均响应/平均处理。README 中 AWS_ACCESS_KEY_ID / AWS_SECRET_ACCESS_KEY 示例值仍保持原样；其看起来像真实凭据，建议改用 AWS_PROFILE 或占位符并轮换密钥，但这是历史 README 内容且不在本 Issue 范围内。"
+  },
+  "api_call_id": "27b12f42-4230-4996-a6fc-ffbb5ffe642e",
+  "fact_equivalence_status": "needs_human_review"
+}

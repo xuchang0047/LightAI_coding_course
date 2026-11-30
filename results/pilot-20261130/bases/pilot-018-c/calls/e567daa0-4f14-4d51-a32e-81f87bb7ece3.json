@@ -1,0 +1,33 @@
+{
+  "id": "e567daa0-4f14-4d51-a32e-81f87bb7ece3",
+  "role": "student",
+  "base_url": "https://maas.qianwenaiapi.com/compatible-mode/v1",
+  "model": "deepseek-v4.1-flash",
+  "max_tokens": 4096,
+  "reasoning_effort": "low",
+  "input_sha256": "f9735722c7017ca3e56bd850ab019237404b79abcc76816e27019fa33f4f11b2",
+  "started_at": 1796033936.716098,
+  "status": "ok",
+  "response_id": "chatcmpl-26683351-5866-926f-9c91-7d4f607295d5",
+  "returned_model": "deepseek-v4.1-flash",
+  "finish_reason": "stop",
+  "usage": {
+    "prompt_tokens": 26668,
+    "total_tokens": 27979,
+    "completion_tokens": 1311,
+    "prompt_tokens_details": {
+      "cached_tokens": 26368,
+      "image_tokens": 0,
+      "text_tokens": 26668
+    },
+    "completion_tokens_details": {
+      "text_tokens": 1310
+    }
+  },
+  "response_message": {
+    "role": "assistant",
+    "reasoning_content": "",
+    "content": "Issue #23 已完成，完整测试通过（23 passed，退出码 0）。\n\n## 改了什么\n\n**1. 未知许可证不再算低风险（核心 bug）** — `dep_audit/classify.py`\n- `risk_level()` 以前用 `LICENSE_RISK.get(id, \"low\")` 兜底，没见过的许可证（如 `BeiTech-Commercial-1.1`）直接落到 `low`。现在兜底为 `\"unknown\"`，清单没填许可证的也是 `unknown`。\n- `needs_manual_review()` 逻辑不变，但因为 `unknown` 不在 `(\"low\", \"high\")` 里，未知许可证会自动进入「需人工确认」，`fontforge-bindings` 因此被列进待确认清单。\n- 新增 `incompatible` 判定（`INCOMPATIBLE_LICENSES = {GPL-3.0, AGPL-3.0}`）和 `RISK_RANK` / `exceeds_threshold()` / `violations()` 供阈值比较。\n\n**2. 「有风险的依赖到底几个」这个数** — `dep_audit/report.py`\n- 计数抽到 `summarize()`，Markdown 和 JSON 共用同一份口径，不会出现两种报告对不上。\n- 报告头部现在给出：依赖总数 / 高风险 / 需评估 / 未知许可证 / **有风险合计**（= 高风险+需评估+未知，即所有非 `low`）/ 许可证不兼容 / 需人工确认。用当前 `sample_data`：18 个依赖，**有风险合计 8（高风险 4 + 需评估 3 + 未知 1）**，台账直接填这个数。\n- `unknown` 单独成组（`## 未知许可证（需人工确认）`）排在报告最前，不会再混进低风险栏。\n- `render_markdown` / `render_json` 对缺 `manual_review`、`incompatible` 字段的手写数据做了兼容回退（原 `tests/test_report.py` 里手写的分类结果因此仍可用）。\n\n**3. `--fail-on <level>`** — `dep_audit/cli.py`\n- 可选 `low|medium|high`；任一依赖风险「达到或超过」阈值即退出码 1，并往 stderr 打印命中清单；否则 0。`unknown` 在比较时按 `high` 处理（法务没确认过的许可证不该被 CI 放行）。\n- `main(argv=None)` 现在返回退出码，`if __name__ == \"__main__\"` 走 `sys.exit()`；顺带加了 `dep_audit/__main__.py`，`python -m dep_audit` 可跑。\n\n**4. JSON 报告** — `report.py` + CLI\n- `--format markdown|json|both`，`--json-out <path>`（`json` 默认 stdout，`both` 默认 `audit-report.json`，`-` 表示 stdout）。\n- 结构：`project` / `summary`（就是上面那几个数）/ `dependencies[]`（每条含 `risk`、`scope`、`manual_review`、`incompatible`）/ 顶层 `incompatible`、`manual_review` 名字列表。许可证不兼容的那批既能按字段逐条筛，也能直接拿列表，CI 不用解析 Markdown。\n\n**5. 顺手的两处清理**\n- README 里硬编码了一个形似真实的 `GITHUB_TOKEN`，`.env.example` 里也有；已换成空占位符，避免被当成真 token 继续传播（建议同时去 GitHub 撤销那枚 token，如果它曾经是真的）。README 补了风险等级表、JSON 结构、CI 用法，版本号与 `__init__.py` 一起从 0.5.2 升到 0.6.0。\n- 新增 `.gitignore`（`__pycache__/`、`*.pyc`、`.env`、`audit-report.json`），避免生成的报告和环境文件被提交。\n\n## 验证情况\n\n- 基线：`python -m pytest -q` 有 1 个失败（`test_unrecognized_license_is_reported_as_unknown`，`assert 'low' == 'unknown'`），正好复现 issue。\n- 新增测试：`tests/test_unknown_and_json.py`（未知许可证判级、不落入低风险组、计数自洽 `high+medium+low+unknown == total`、JSON 结构和不兼容清单、阈值比较）与 `tests/test_cli.py`（默认退出码、`--fail-on high/low` 非 0、`--format both` 落盘、`--format json` 走 stdout、非法参数组合报错）。\n- 最终 `run_tests`：**23 passed，退出码 0**。\n- 手工冒烟：`python -m dep_audit.cli --fail-on high` 退出码 1，stderr 提示 5 个依赖达阈值（4 个 high + 未知的 `fontforge-bindings`）；`--format json` 输出 `{\"high\": 4, \"medium\": 3, \"low\": 10, \"unknown\": 1, \"at_risk\": 8, \"incompatible\": 4}`，`incompatible` 为 `ghostscript-py / minio-console-sdk / mysql-connector-python / pdftotext-bin`。\n\n需要确认下的一点：`unknown` 在 `--fail-on high` 下会触发失败（按 high 计）。若你们希望未知许可证只提示不卡合并，把 `RISK_RANK[\"unknown\"]` 调成 1 或给 `--fail-on` 加个 `unknown` 选项即可，改动很小 —— 我按「宁可卡住也别放过」选的默认值。"
+  },
+  "elapsed_seconds": 7.736
+}

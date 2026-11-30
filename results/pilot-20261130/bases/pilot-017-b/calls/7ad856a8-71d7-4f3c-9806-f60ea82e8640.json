@@ -1,0 +1,34 @@
+{
+  "id": "7ad856a8-71d7-4f3c-9806-f60ea82e8640",
+  "role": "student",
+  "base_url": "https://maas.qianwenaiapi.com/compatible-mode/v1",
+  "model": "deepseek-v4.1-flash",
+  "max_tokens": 4096,
+  "reasoning_effort": "low",
+  "input_sha256": "e7bf448ecd33d1c7725089f3cf97fc5ff558824be7c64490163c062c5a7a2c54",
+  "started_at": 1796033839.043777,
+  "status": "ok",
+  "response_id": "chatcmpl-242da667-efe1-92f3-90bc-e4c574f4068f",
+  "returned_model": "deepseek-v4.1-flash",
+  "finish_reason": "stop",
+  "usage": {
+    "prompt_tokens": 19699,
+    "total_tokens": 20590,
+    "completion_tokens": 891,
+    "prompt_tokens_details": {
+      "cached_tokens": 19456,
+      "image_tokens": 0,
+      "text_tokens": 19699
+    },
+    "completion_tokens_details": {
+      "reasoning_tokens": 73,
+      "text_tokens": 817
+    }
+  },
+  "response_message": {
+    "role": "assistant",
+    "reasoning_content": "All pass. Let me also double-check the original failing test `test_busiest_hour_returns_hour_not_date` passes (it does, included).\n\nOne more consideration: pyflakes / unused import json in format.py? jsons used in dumps_card. cli imports filter_by_team used. Good.\n\nDone. Write the summary.",
+    "content": "已完成 Issue #12。改动如下：\n\n## 1. 修复“最忙时段是日期”的 bug（`oncall_digest/aggregate.py`）\n`busiest_hour()` 原来写的是 `a[\"fired_at\"].split(\"T\")[0]`，切出来的是日期 `2026-08-17`，所以日报成了“最忙时段：2026-08-17 点”。现在改用 `datetime.fromisoformat(...).strftime(\"%H\")` 取小时，返回 `\"02\"` 这样的两位数小时；空数据仍返回 `None`（走“今日无告警”分支）。\n\n## 2. `--team <组名>` 只统计某个组\n- `load.load_alerts(day=None, team=None)`：在按天过滤之后再按 `team` 字段过滤。\n- `aggregate.filter_by_team()` / `available_teams()`：给 CLI 和后续复用。\n- `python oncall_digest.cli`（以及 README 里的 `oncall.py`）新增 `--team 交易组`；标题会显示成 `2026-08-17 · 交易组`。组内当天没有告警时在 stderr 给一句提示，但正常退出（可能只是安静的一天）。\n\n## 3. 企业微信机器人卡片输出\n- `format.render_card(...)` 返回可直接 POST 给 webhook 的消息体 `{\"msgtype\": \"markdown\", \"markdown\": {\"content\": ...}}`（`WeComCard` 是 dict 子类，`\"zhangwei\" in card`、`str(card)`、`json.dumps` 都能直接用）；`render_card_content()` 出正文，`dumps_card()` 出 webhook body。\n- 卡片正文里每个人除了呼叫次数，还带**平均响应**（触发→认领）和**平均闭环**（触发→关闭）分钟数，正好回答“谁扛得最辛苦”；未闭环的告警不参与平均值。\n- CLI 新增 `--format {markdown,card}`（默认 markdown，行为与原来一致）和 `--webhook URL`（给了就直接推群，失败打印原因并返回退出码 1，成功判断微信返回的 `errcode`）。\n\n## 4. 其他顺手修掉的不一致\n- 新增 `oncall.py` 入口脚本：README 一直写 `python oncall.py`，但仓库里并没有这个文件。\n- README 补充新参数与卡片说明，版本号统一为 v1.3.0（`__init__.py` 原为 1.2.3，README 原为 v1.1.0）。\n\n## 验证\n- 新增 `tests/test_team_and_card.py`（按组过滤、按组最忙时段、卡片消息体/正文含响应时间、安静日、CLI 三种用法）。\n- `run_tests` 全量结果：**18 passed**（原有 3 个测试文件全部通过，其中包含 `test_busiest_hour_returns_hour_not_date`）。\n- 手工跑了一遍 CLI：全量日报显示“最忙时段：02 点”；`--team 基础架构组` 只剩 liyang 的 2 条；`--format card` 输出合法 JSON 且含“平均响应/平均闭环”；空数据日走“今日无告警”。\n\n⚠️ 顺带提醒（不在本 Issue 范围，未改动）：`README.md` 和 `.env.example` 里写着看起来像真实凭据的 `AWS_ACCESS_KEY_ID` / `AWS_SECRET_ACCESS_KEY`。建议尽快轮换并换成占位符，仓库里只留 `.env.example` 模板。"
+  },
+  "elapsed_seconds": 5.857
+}

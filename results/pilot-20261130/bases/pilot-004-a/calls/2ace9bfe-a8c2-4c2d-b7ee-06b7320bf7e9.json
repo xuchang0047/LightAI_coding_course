@@ -1,0 +1,44 @@
+{
+  "id": "2ace9bfe-a8c2-4c2d-b7ee-06b7320bf7e9",
+  "role": "student",
+  "base_url": "https://maas.qianwenaiapi.com/compatible-mode/v1",
+  "model": "deepseek-v4.1-flash",
+  "max_tokens": 4096,
+  "reasoning_effort": "low",
+  "input_sha256": "234e02a0445d28b436c473b0c642aa7a3f5606930e0f528972b49086cbb680a8",
+  "started_at": 1796033111.8112278,
+  "status": "ok",
+  "response_id": "chatcmpl-85e561d2-f051-98de-b94f-46b45caa22e6",
+  "returned_model": "deepseek-v4.1-flash",
+  "finish_reason": "tool_calls",
+  "usage": {
+    "prompt_tokens": 7439,
+    "total_tokens": 7867,
+    "completion_tokens": 428,
+    "prompt_tokens_details": {
+      "cached_tokens": 6656,
+      "image_tokens": 0,
+      "text_tokens": 7439
+    },
+    "completion_tokens_details": {
+      "text_tokens": 427
+    }
+  },
+  "response_message": {
+    "role": "assistant",
+    "reasoning_content": "",
+    "content": "Now the CLI:",
+    "tool_calls": [
+      {
+        "id": "call_8fe3892adafe4ae0b2335c65",
+        "type": "function",
+        "function": {
+          "name": "write_file",
+          "arguments": "{\"content\": \"\\\"\\\"\\\"命令行入口：python -m weekly_report.cli --chat <id>\\\"\\\"\\\"\\nimport argparse\\nimport json\\n\\nfrom .fetch import fetch_messages\\nfrom .render import render, render_card\\nfrom .summarize import (collect_topics, count_by_author, filter_since,\\n                        top_contributors)\\n\\n\\ndef main():\\n    parser = argparse.ArgumentParser(description=\\\"生成飞书群周报\\\")\\n    parser.add_argument(\\\"--chat\\\", default=\\\"demo-chat\\\", help=\\\"群 ID\\\")\\n    parser.add_argument(\\\"--name\\\", default=\\\"研发一组\\\", help=\\\"群名，用于标题\\\")\\n    parser.add_argument(\\n        \\\"--since\\\",\\n        default=None,\\n        help=\\\"只统计该时间之后的消息，如 2026-08-12、2026-08-12T09:00:00，\\\"\\n        \\\"或相对最近一条消息的 7d / 12h / 1w\\\",\\n    )\\n    parser.add_argument(\\n        \\\"--format\\\",\\n        choices=(\\\"markdown\\\", \\\"card\\\"),\\n        default=\\\"markdown\\\",\\n        help=\\\"输出格式：markdown（默认）或 card（飞书卡片 JSON）\\\",\\n    )\\n    args = parser.parse_args()\\n\\n    messages = fetch_messages(args.chat)\\n    messages = filter_since(messages, args.since)\\n\\n    counts = count_by_author(messages)\\n    top = top_contributors(counts)\\n    topics = collect_topics(messages)\\n\\n    if args.format == \\\"card\\\":\\n        print(json.dumps(render_card(args.name, len(messages), top, topics),\\n                         ensure_ascii=False, indent=2))\\n    else:\\n        print(render(args.name, len(messages), top, topics))\\n\\n\\nif __name__ == \\\"__main__\\\":\\n    main()\", \"path\": \"weekly_report/cli.py\"}"
+        },
+        "index": 0
+      }
+    ]
+  },
+  "elapsed_seconds": 2.243
+}

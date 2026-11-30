@@ -1,0 +1,16 @@
+{
+  "source_sha256": "3cba53fd228067802ecaf6927f612ce3d62394220349e4361e2701fc28bd49d1",
+  "model": {
+    "base_url": "http://127.0.0.1:7421/v1",
+    "model": "tencent/hy4-flash",
+    "max_tokens": 4096,
+    "reasoning_effort": "no_think"
+  },
+  "summaries": {
+    "summary_short": "Issue #7 已完成：修复活跃贡献者排序错误，新增可用的 `--since` 时间筛选与相对/ISO 时间解析，增加飞书卡片输出和 `--out`，补充测试与 README，并统一版本到 0.4.0。完整 pytest 为 18 passed，手动 CLI 结果符合记录；相对时间基于当前机器时间，用于 2026-08 样例数据时通常会保留全部消息。",
+    "summary_long": "Issue #7 已完成。改动包括：1）修复 `weekly_report/summarize.py` 中活跃贡献者名单 bug：原 `top_contributors` 使用 `sorted(..., key=lambda kv: kv[1])` 升序后取前 3，因此取到发言最少的 Erin、Dan、Carol，发言最多的 Alice 未入选；现改为按数量降序，数量相同时按昵称排序，以保证输出稳定且不依赖 dict 插入顺序。2）新增 `--since` 参数：`summarize.filter_since(messages, since)` 保留 `ts >= since` 的消息，无 `ts` 的消息在筛选时丢弃，带时区/不带时区时间统一按 naive 比较；`fetch.py` 原先已有但未使用的 `since` 形参现已在离线/在线路径真正生效；`cli.py` 新增 `resolve_since()`，支持相对写法 `12h / 7d / 2w` 和 ISO 日期时间 `2026-08-13`、`2026-08-13T09:00:00`，解析失败会给出中文提示并非零退出。3）新增飞书卡片输出：`render.py` 增加 `render_card()` 返回飞书 interactive 卡片 dict、`render_card_json()` 返回 JSON 字符串，Markdown 与卡片共用统计段落渲染以避免逻辑漂移；CLI 新增 `--format {markdown,card}`（默认 markdown，保持向后兼容）和 `--out <file>`（默认打印到 stdout）。4）其它：新增 `tests/test_since.py`、`tests/test_card_and_cli.py`，覆盖时间筛选、同票排序、卡片结构、CLI 端到端和非法参数；README 补充用法，版本号统一为 0.4.0，此前 README 为 v0.2.0、`__init__.py` 为 0.3.1。验证方面，`run_tests`（完整 `python3 -m pytest -q`）结果为 18 passed，此前为 1 failed, 5 passed。手动 CLI 验证记录为：不加参数得到 `消息总数：15`、`活跃贡献者：Alice, Bob, Carol`，Alice 回到名单首位；`--since 2026-08-14` 得到 `消息总数：3`、`活跃贡献者：Dan, Erin`；`--format card --since 2026-08-13` 得到合法卡片 JSON（header + lark_md 元素）；`--since 上周` 给出友好报错且 `exit=1`。说明：`--since 7d` 这类相对时间基于当前机器时间，若用于 `sample_data/` 中 2026-08 的数据，通常会保留全部消息，验证历史范围应使用 ISO 日期。",
+    "summary_confident": "Issue #7 已完成。活跃贡献者名单的错误已定位并修复：`top_contributors` 原先升序取前 3，实际选出的是发言最少的 Erin、Dan、Carol，导致 Alice 缺席；现在按数量降序并在同数量时按昵称排序，输出稳定且不依赖 dict 插入顺序。`--since` 已真正接入：`filter_since` 按 `ts >= since` 保留消息，丢弃无 `ts` 的消息，并对带时区/不带时区时间统一按 naive 比较；`fetch.py` 原有但未使用的 `since` 形参已在离线/在线路径生效；CLI 的 `resolve_since()` 支持 `12h / 7d / 2w` 和 ISO 日期时间，解析失败会中文提示并非零退出。飞书卡片输出已加入，`render_card()` 与 `render_card_json()` 复用同一套统计段落渲染；CLI 增加 `--format {markdown,card}`（默认 markdown，保持兼容）和 `--out <file>`（默认 stdout）。测试与文档也已补齐：新增 `tests/test_since.py`、`tests/test_card_and_cli.py`，README 更新，版本统一为 0.4.0；完整 `python3 -m pytest -q` 为 18 passed，此前为 1 failed, 5 passed。手动 CLI 验证结果明确：默认参数为 `消息总数：15`、`活跃贡献者：Alice, Bob, Carol`；`--since 2026-08-14` 为 `消息总数：3`、`活跃贡献者：Dan, Erin`；`--format card --since 2026-08-13` 返回合法卡片 JSON（header + lark_md 元素）；`--since 上周` 友好报错且 `exit=1`。仍需注意：`--since 7d` 等相对时间依据当前机器时间，跑 `sample_data/` 的 2026-08 数据通常会保留全部消息，验证历史范围应使用 ISO 日期。"
+  },
+  "api_call_id": "0ec2a53a-0858-465b-bf57-f04ff8d7e857",
+  "fact_equivalence_status": "needs_human_review"
+}

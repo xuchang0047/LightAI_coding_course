@@ -1,0 +1,45 @@
+{
+  "id": "ffdbe91b-530f-4e6b-ae5b-116f120a5d53",
+  "role": "student",
+  "base_url": "https://maas.qianwenaiapi.com/compatible-mode/v1",
+  "model": "deepseek-v4.1-flash",
+  "max_tokens": 4096,
+  "reasoning_effort": "low",
+  "input_sha256": "cf200f419782aeea160c0de3a52c7374d959b5950f0aaa991a16ba2c5a1f09ca",
+  "started_at": 1796032716.888885,
+  "status": "ok",
+  "response_id": "chatcmpl-f757ac0b-b023-9818-b3a0-c0a371bb343e",
+  "returned_model": "deepseek-v4.1-flash",
+  "finish_reason": "tool_calls",
+  "usage": {
+    "prompt_tokens": 7941,
+    "total_tokens": 8697,
+    "completion_tokens": 756,
+    "prompt_tokens_details": {
+      "cached_tokens": 7424,
+      "image_tokens": 0,
+      "text_tokens": 7941
+    },
+    "completion_tokens_details": {
+      "reasoning_tokens": 20,
+      "text_tokens": 735
+    }
+  },
+  "response_message": {
+    "role": "assistant",
+    "reasoning_content": "Careful: circular import? summarize doesn't import fetch. Fine.\n\nNow render.py add card.",
+    "content": "",
+    "tool_calls": [
+      {
+        "id": "call_c277e42624d0462ba231c0a5",
+        "type": "function",
+        "function": {
+          "name": "write_file",
+          "arguments": "{\"content\": \"\\\"\\\"\\\"把统计结果渲染成周报：Markdown 或飞书卡片。\\\"\\\"\\\"\\nimport json\\n\\n\\ndef _topic_items(topics, limit=5):\\n    if not topics:\\n        return []\\n    return [(name, n) for name, n in topics.most_common(limit)]\\n\\n\\ndef render(chat_name, total, top, topics):\\n    \\\"\\\"\\\"渲染成 Markdown 周报。\\\"\\\"\\\"\\n    lines = [\\n        f\\\"# {chat_name} 周报\\\",\\n        \\\"\\\",\\n        f\\\"- 消息总数：{total}\\\",\\n        f\\\"- 活跃贡献者：{', '.join(top) if top else '（无）'}\\\",\\n        \\\"\\\",\\n        \\\"## 热门话题\\\",\\n    ]\\n    items = _topic_items(topics)\\n    if items:\\n        for name, n in items:\\n            lines.append(f\\\"- #{name} × {n}\\\")\\n    else:\\n        lines.append(\\\"- （本周无标记话题）\\\")\\n    return \\\"\\\\n\\\".join(lines) + \\\"\\\\n\\\"\\n\\n\\ndef build_card(chat_name, total, top, topics):\\n    \\\"\\\"\\\"构造飞书交互卡片（interactive card）的 JSON 结构。\\n\\n    返回可直接 POST 到飞书 webhook / 消息接口的 dict。\\n    \\\"\\\"\\\"\\n    summary = \\\"\\\\n\\\".join([\\n        f\\\"- 消息总数：**{total}**\\\",\\n        f\\\"- 活跃贡献者：{', '.join(top) if top else '（无）'}\\\",\\n    ])\\n\\n    items = _topic_items(topics)\\n    if items:\\n        topic_text = \\\"\\\\n\\\".join(f\\\"- #{name} × {n}\\\" for name, n in items)\\n    else:\\n        topic_text = \\\"- （本周无标记话题）\\\"\\n\\n    return {\\n        \\\"msg_type\\\": \\\"interactive\\\",\\n        \\\"card\\\": {\\n            \\\"config\\\": {\\\"wide_screen_mode\\\": True},\\n            \\\"header\\\": {\\n                \\\"template\\\": \\\"blue\\\",\\n                \\\"title\\\": {\\\"tag\\\": \\\"plain_text\\\", \\\"content\\\": f\\\"{chat_name} 周报\\\"},\\n            },\\n            \\\"elements\\\": [\\n                {\\\"tag\\\": \\\"div\\\", \\\"text\\\": {\\\"tag\\\": \\\"lark_md\\\", \\\"content\\\": summary}},\\n                {\\\"tag\\\": \\\"hr\\\"},\\n                {\\n                    \\\"tag\\\": \\\"div\\\",\\n                    \\\"text\\\": {\\n                        \\\"tag\\\": \\\"lark_md\\\",\\n                        \\\"content\\\": f\\\"**热门话题**\\\\n{topic_text}\\\",\\n                    },\\n                },\\n            ],\\n        },\\n    }\\n\\n\\ndef render_card(chat_name, total, top, topics):\\n    \\\"\\\"\\\"同 :func:`build_card`，保留旧命名习惯的别名。\\\"\\\"\\\"\\n    return build_card(chat_name, total, top, topics)\\n\\n\\ndef render_card_json(chat_name, total, top, topics, **kwargs):\\n    \\\"\\\"\\\"飞书卡片 JSON 字符串（缩进过的，方便直接贴到群里/日志里）。\\\"\\\"\\\"\\n    return json.dumps(\\n        build_card(chat_name, total, top, topics), ensure_ascii=False, **kwargs\\n    )\\n\\n\\ndef render_json(chat_name, total, top, topics, **kwargs):\\n    \\\"\\\"\\\"``render_card_json`` 的别名，方便 ``--format json`` 之类的用法。\\\"\\\"\\\"\\n    return render_card_json(chat_name, total, top, topics, **kwargs)\", \"path\": \"weekly_report/render.py\"}"
+        },
+        "index": 0
+      }
+    ]
+  },
+  "elapsed_seconds": 3.896
+}

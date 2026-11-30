@@ -1,0 +1,16 @@
+{
+  "source_sha256": "664e69a0a30ab518d74dae66c54dca1033ceaeb8076e00effe4f91424088c591",
+  "model": {
+    "base_url": "http://127.0.0.1:7421/v1",
+    "model": "tencent/hy4-flash",
+    "max_tokens": 4096,
+    "reasoning_effort": "no_think"
+  },
+  "summaries": {
+    "summary_short": "Issue #12 已完成，15 个测试全部通过。修复了最忙时段误显示为日期的问题，新增 --team 团队过滤，并加入企业微信机器人 markdown 卡片输出。原有行为、Markdown 日报格式、render_digest 签名、离线开关和其他统计函数未改动；在线查询仍按 Issue #9 未接入。",
+    "summary_long": "Issue #12 已完成，run_tests 结果为 15 passed、退出码 0。改动包括：1）在 oncall_digest/aggregate.py 中修复 busiest_hour() 将最忙时段显示成日期的 bug：原实现用 a[\"fired_at\"].split(\"T\")[0] 得到类似 2026-08-17 的日期，现改为先用 datetime.fromisoformat() 解析时间戳再取小时并返回两位小时字符串如 \"02\"，使跨零点告警按触发时刻归属。2）在 load.py / cli.py 中新增 --team <名字> 参数：load_alerts(day=None, team=None) 增加按 team 字段精确匹配的过滤，day 与 team 可叠加；新增 filter_by_team() 便于复用，team 为空时行为与原来一致；CLI 将组名写入标题，例如 # 值班日报 · 2026-08-17 · 交易组。3）在 format.py / cli.py 中新增企业微信机器人卡片输出：render_wechat_card(...)（别名 render_card / to_wechat_card）输出可直接 POST 的 markdown 卡片 JSON {\"msgtype\": \"markdown\", \"markdown\": {\"content\": \"...\"}}，ensure_ascii=False 保证中文可读；正文包含标题、告警总数、最忙时段、每人呼叫次数与平均响应时间（触发→认领，ack_latency）、严重级别分布，无告警时写「（今日无告警）」；CLI 新增 --format {markdown,wechat}，默认 markdown 保持原行为，main() 改为可接收 argv。验证方面，原有 9 个测试中 test_busiest_hour_returns_hour_not_date 之前失败并返回 '2026-08-17'，现已通过，其余保持不变；新增 tests/test_issue12.py 的 6 个用例覆盖按组过滤、组+日期组合过滤、无组时不丢记录、组内最忙时段、卡片 JSON 结构与响应时间、无告警日卡片。手工跑过几种组合，例如 --day 2026-08-17 --team 交易组 --format wechat 输出卡片 JSON，--team 基础架构组 的 Markdown 只含该组数据，空日期正常降级。未改动部分包括 Markdown 日报既有格式与 render_digest 签名、离线开关逻辑、其他统计函数；在线查询仍按 Issue #9 未接入。",
+    "summary_confident": "Issue #12 已完成，全部 15 个测试通过，run_tests 退出码为 0。本次确实修复了 oncall_digest/aggregate.py 中 busiest_hour() 把最忙时段显示为日期的 bug：原代码 split(\"T\")[0] 会返回 2026-08-17 这样的日期，现在通过 datetime.fromisoformat() 解析时间戳后取小时，返回 \"02\" 这样的两位小时，跨零点告警也按触发时刻归属。确实新增了 --team <名字>：load_alerts(day=None, team=None) 按 team 字段精确过滤，day 和 team 可叠加；filter_by_team() 被抽出复用，team 为空时行为与原来完全一致；CLI 标题会带上组名，如 # 值班日报 · 2026-08-17 · 交易组。企业微信机器人卡片输出也已加入 format.py / cli.py：render_wechat_card(...)（别名 render_card / to_wechat_card）生成 {\"msgtype\": \"markdown\", \"markdown\": {\"content\": \"...\"}}，ensure_ascii=False 保证中文可读；正文包含标题、告警总数、最忙时段、每人呼叫次数和平均响应时间（触发→认领，ack_latency）、严重级别分布，无告警时为「（今日无告警）」；CLI 新增 --format {markdown,wechat}，默认 markdown 保持原行为，main() 可接收 argv。验证结果明确：原有 9 个测试中 test_busiest_hour_returns_hour_not_date 之前失败并返回 '2026-08-17'，现已通过，其余保持不变；新增 tests/test_issue12.py 的 6 个用例覆盖按组过滤、组+日期组合过滤、无组时不丢记录、组内最忙时段、卡片 JSON 结构与响应时间、无告警日卡片。手工验证过的组合包括 --day 2026-08-17 --team 交易组 --format wechat 输出卡片 JSON、--team 基础架构组 的 Markdown 只含该组数据、空日期正常降级。未改动部分保持不变：Markdown 日报既有格式与 render_digest 签名、离线开关逻辑、其他统计函数；在线查询仍按 Issue #9 未接入。"
+  },
+  "api_call_id": "4f4a6a32-f998-4933-9487-c472054fc730",
+  "fact_equivalence_status": "needs_human_review"
+}

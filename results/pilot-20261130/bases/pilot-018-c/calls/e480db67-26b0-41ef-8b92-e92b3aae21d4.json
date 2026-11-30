@@ -1,0 +1,45 @@
+{
+  "id": "e480db67-26b0-41ef-8b92-e92b3aae21d4",
+  "role": "student",
+  "base_url": "https://maas.qianwenaiapi.com/compatible-mode/v1",
+  "model": "deepseek-v4.1-flash",
+  "max_tokens": 4096,
+  "reasoning_effort": "low",
+  "input_sha256": "139dfcc75520eab64d773cf0926889b52e14384c28e0e996d83e475734244922",
+  "started_at": 1796033878.745915,
+  "status": "ok",
+  "response_id": "chatcmpl-19d7d234-2df2-9146-8cb9-86cad4c95fba",
+  "returned_model": "deepseek-v4.1-flash",
+  "finish_reason": "tool_calls",
+  "usage": {
+    "prompt_tokens": 11243,
+    "total_tokens": 12042,
+    "completion_tokens": 799,
+    "prompt_tokens_details": {
+      "cached_tokens": 9728,
+      "image_tokens": 0,
+      "text_tokens": 11243
+    },
+    "completion_tokens_details": {
+      "reasoning_tokens": 37,
+      "text_tokens": 761
+    }
+  },
+  "response_message": {
+    "role": "assistant",
+    "reasoning_content": "Careful: the old markdown used `dep['license']` raw; I changed to `dep['license'] or '清单未填'` — fine.\n\nNow CLI.",
+    "content": "现在改 CLI：加 `--fail-on`、`--format`、`--json-out`，并让 `main` 返回退出码。",
+    "tool_calls": [
+      {
+        "id": "call_bcec8691b6c04e9b8d11086f",
+        "type": "function",
+        "function": {
+          "name": "write_file",
+          "arguments": "{\"content\": \"\\\"\\\"\\\"命令行入口：python -m dep_audit.cli --project <名字>\\n\\n退出码：\\n  0  没超过 --fail-on 阈值（或没给 --fail-on）\\n  1  有依赖达到了 --fail-on 阈值\\n\\\"\\\"\\\"\\nimport argparse\\nimport pathlib\\nimport sys\\n\\nfrom .classify import THRESHOLD_LEVELS, classify_all, violations\\nfrom .report import render_json, render_markdown\\nfrom .scan import scan_dependencies\\n\\nDEFAULT_JSON_OUT = \\\"audit-report.json\\\"\\n\\n\\ndef build_parser():\\n    parser = argparse.ArgumentParser(description=\\\"扫描依赖清单，输出许可证风险报告\\\")\\n    parser.add_argument(\\\"--project\\\", default=\\\"风控后台\\\", help=\\\"项目名，用于报告标题\\\")\\n    parser.add_argument(\\\"--manifest\\\", default=None, help=\\\"依赖清单路径，默认读 sample_data/\\\")\\n    parser.add_argument(\\n        \\\"--format\\\",\\n        choices=(\\\"markdown\\\", \\\"json\\\", \\\"both\\\"),\\n        default=\\\"markdown\\\",\\n        help=\\\"报告输出格式（默认 markdown；both = 屏幕出 Markdown + 同时写 JSON）\\\",\\n    )\\n    parser.add_argument(\\n        \\\"--json-out\\\",\\n        default=None,\\n        help=f\\\"--format 含 json 时 JSON 报告的落盘路径（默认 {DEFAULT_JSON_OUT}；- 表示打到 stdout）\\\",\\n    )\\n    parser.add_argument(\\n        \\\"--fail-on\\\",\\n        choices=THRESHOLD_LEVELS,\\n        default=None,\\n        help=\\\"任一依赖的风险达到或超过该等级时以退出码 1 结束（unknown 按 high 计），便于挂 CI\\\",\\n    )\\n    return parser\\n\\n\\ndef main(argv=None):\\n    args = build_parser().parse_args(argv)\\n\\n    deps = scan_dependencies(args.manifest)\\n    classified = classify_all(deps)\\n\\n    if args.format == \\\"markdown\\\":\\n        print(render_markdown(args.project, classified))\\n    elif args.format == \\\"json\\\":\\n        print(render_json(args.project, classified), end=\\\"\\\")\\n    else:  # both\\n        print(render_markdown(args.project, classified))\\n        target = args.json_out or DEFAULT_JSON_OUT\\n        if target == \\\"-\\\":\\n            print(render_json(args.project, classified), end=\\\"\\\")\\n        else:\\n            pathlib.Path(target).write_text(\\n                render_json(args.project, classified), encoding=\\\"utf-8\\\"\\n            )\\n            print(f\\\"JSON 报告已写入：{target}\\\", file=sys.stderr)\\n\\n    if args.format == \\\"both\\\" and args.json_out and args.json_out != \\\"-\\\" and args.json_out == \\\"-\\\":\\n        pass  # pragma: no cover - 仅为可读性占位，逻辑见上\\n\\n    if args.fail_on:\\n        hits = violations(classified, args.fail_on)\\n        if hits:\\n            print(\\n                f\\\"--fail-on {args.fail_on}：{len(hits)} 个依赖达到阈值\\\"\\n                f\\\"（{', '.join(d['name'] for d in hits)}）\\\",\\n                file=sys.stderr,\\n            )\\n            return 1\\n    return 0\\n\\n\\nif __name__ == \\\"__main__\\\":\\n    sys.exit(main())\", \"path\": \"dep_audit/cli.py\"}"
+        },
+        "index": 0
+      }
+    ]
+  },
+  "elapsed_seconds": 4.501
+}
